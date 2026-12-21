@@ -117,3 +117,27 @@ test('teoría bajo resolución numérica no se convierte en un cero observado',(
   const dibujo=grafico.curvas([{formato:'QPSK',snrDb:100,ber:0,ser:0,eb:0,es:0,bitsEvaluados:1000,simbolosEvaluados:500,teoria:0}]);
   assert.equal((dibujo.match(/<path /g)||[]).length,2);
 });
+test('simulación e investigación PRBS no validan bits didácticos ajenos y mantienen exportación',async()=>{
+  for(const modo of ['simulacion','investigacion']){
+    const {app,els}=cargar();const anterior=JSON.stringify(app.estado.resultado.trazas);
+    els.bits.value='x';els.form.listeners.input({target:els.bits});
+    els.modo.value=modo;app.cambiarModo();els.semilla.value='123';
+    els.inicioSNR.value='8';els.finSNR.value='8';els.iteraciones.value='1';els.presupuesto.value='1200';els.lote.value='1200';
+    await app.ejecutarBarrido();assert.ok(app.estado.estadistica,modo);
+    assert.equal(app.estado.estadistica.parametros.fuente,'prbs');
+    assert.equal(JSON.stringify(app.estado.resultado.trazas),anterior);
+    assert.equal(JSON.parse(app.exportacion('json')).semilla,123);
+    assert.ok(app.exportacion('csv').includes('"2.0.0","123"'));
+    assert.equal(els.exportarJSON.disabled,false);
+    els.canal.value='multitrayecto';els.tecnica.value='Alamouti';app.invalidar();
+    await app.ejecutarBarrido();assert.equal(app.estado.estadistica,null);
+  }
+});
+test('propagación Alamouti explica suma temporal real por ambas TX',()=>{
+  const {app,els}=cargar();els.canal.value='rayleigh';els.tecnica.value='Alamouti';app.aplicar();app.mover(7);
+  assert.ok(els.ficha.innerHTML.includes('X[t,1]'));
+  assert.ok(els.ficha.innerHTML.includes('X[t,2]'));
+  assert.ok(els.ficha.innerHTML.includes('t=1'));
+  assert.ok(els.ficha.innerHTML.includes('t=2'));
+  assert.ok(!els.ficha.innerHTML.includes('yᵢ=hᵢx+nᵢ'));
+});

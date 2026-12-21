@@ -35,7 +35,7 @@ const Aplicacion = (() => {
     habilitarExportacion();
   }
   function habilitarExportacion() {
-    const invalido=estado.sucio||estado.ejecutando||(!estado.resultado&&!estado.estadistica);
+    const invalido=estado.ejecutando||(estado.sucio&&!estado.estadistica)||(estado.modo!=='didactico'&&!estado.estadistica)||(!estado.resultado&&!estado.estadistica);
     for(const id of ['exportarJSON','exportarCSV','exportarSVG'])$(id).disabled=invalido;
   }
   function aplicar() {
@@ -142,7 +142,10 @@ const Aplicacion = (() => {
   }
   async function ejecutarBarrido() {
     if(estado.ejecutando)return;
-    if(!aplicar())return;
+    // Validar solo parámetros comunes: los bits/onda didácticos no son entrada PRBS del barrido.
+    cancelar();estado.generacion++;estado.estadistica=null;
+    $('curvas').innerHTML='';$('resultados').innerHTML='';$('ganancias').innerHTML='';
+    habilitarExportacion();
     let lista,snrs,c;
     try {c=configuracion();c.fuente='prbs';lista=variantes(c);snrs=rangoSNR();}
     catch(error){mensaje(error.message);return;}
@@ -184,7 +187,8 @@ const Aplicacion = (() => {
     return estado.estadistica;
   }
   function exportacion(tipo) {
-    if(estado.sucio)throw Error('Resultados obsoletos: aplique la configuración.');
+    if(estado.sucio&&!estado.estadistica)throw Error('Resultados obsoletos: aplique la configuración o ejecute un barrido válido.');
+    if(estado.modo!=='didactico'&&!estado.estadistica)throw Error('No hay resultados estadísticos actuales para exportar.');
     const r=estado.resultado,e=estado.estadistica;
     if(tipo==='json')return Numerico.json(e||{...r,modo:'didactico',onda:estado.ondaConfig,simbolo:estado.simbolo,
       casoDidacticoSeleccionado:estado.seleccionado});
@@ -192,14 +196,14 @@ const Aplicacion = (() => {
     const resultado=e||{filas:[{formato:r.parametros.formato,snrDb:r.parametros.snrDb,eje:r.parametros.eje,
       esN0Db:r.parametros.esN0Db,n0:r.parametros.n0,tasaUtil:r.parametros.tasaUtil,...r,completa:true,iteracionesCompletas:1}]};
     const csv=Numerico.csv(resultado).split('\n'),q=v=>'"'+String(v).replaceAll('"','""')+'"';
-    const meta=[Numerico.version,r.semilla,JSON.stringify(e?{base:e.parametros,variantes:e.variantes}:{configuracion:r.parametros,onda:estado.ondaConfig}),e?'estadistico':estado.seleccionado?'didactico seleccionado':'didactico'];
+    const meta=[Numerico.version,e?.semilla??r.semilla,JSON.stringify(e?{base:e.parametros,variantes:e.variantes}:{configuracion:r.parametros,onda:estado.ondaConfig}),e?'estadistico':estado.seleccionado?'didactico seleccionado':'didactico'];
     return 'version,semillaBase,parametrosJSON,origen,serie,'+csv[0]+'\n'+csv.slice(1).map((row,i)=>meta.map(q).join(',')+','+q(resultado.filas[i].serie||r.parametros.tecnica)+','+row).join('\n');
   }
   function descargar(tipo) {
     try {
       const contenido=exportacion(tipo),mime={json:'application/json',csv:'text/csv;charset=utf-8',svg:'image/svg+xml'}[tipo];
       const url=URL.createObjectURL(new Blob([contenido],{type:mime})),a=document.createElement('a');
-      a.href=url;a.download=`hermes-${Numerico.version}-semilla-${estado.resultado.semilla}.${tipo}`;a.click();
+      a.href=url;a.download=`hermes-${Numerico.version}-semilla-${(estado.estadistica?.semilla??estado.resultado.semilla)}.${tipo}`;a.click();
       setTimeout(()=>URL.revokeObjectURL(url),1000);
     } catch(error){mensaje(error.message);}
   }

@@ -20,13 +20,13 @@ Use Tab y Enter/Espacio para visitar bloques y controles. No se capturan flechas
 | Simulación | PRBS31 independiente de la fuente didáctica; tres modulaciones, presupuesto inicial 100×12 000 bits por punto | BER/SER/EVM, conteos, teoría AWGN aplicable, incertidumbre y cancelación. Perfil alto: 100×100 000 bits útiles. |
 | Investigación | Una modulación, condiciones de energía comparables | SISO/MRC 2…L/SC/EGC, comparación ρ o K, ganancias horizontales y marginales solo con objetivos resueltos. |
 
-Cambiar un parámetro marca la cadena anterior **OBSOLETA**, borra curvas y deshabilita exportación hasta aplicar/ejecutar. Cambiar de modo o parámetros durante un barrido cancela su ejecución y evita que una respuesta tardía republique resultados viejos.
+Cambiar un parámetro marca la cadena anterior **OBSOLETA**, borra curvas y deshabilita exportación hasta aplicar/ejecutar. El barrido PRBS valida los parámetros comunes, no la fuente manual ni la onda didácticas: una entrada manual inválida no impide la estadística. Su exportación usa la semilla estadística actual, aunque la cadena didáctica anterior siga obsoleta. Cambiar de modo o parámetros durante un barrido cancela su ejecución y evita que una respuesta tardía republique resultados viejos.
 
 JSON guarda semillas por réplica, parámetros efectivos, versión y condiciones; CSV repite metadatos JSON y serie en cada fila para conservar su procedencia. SVG exporta constelación didáctica o curvas estadísticas. En las curvas, los ceros son triángulos en la resolución 1/N, **no valores BER medidos**; el conteo y el límite unilateral independiente 95% (si corresponde) aparecen en tabla. Puntos con menos de 20 errores no se unen ni sirven para estimar ganancias. Los recursos de RX, pilotos y guardas se explican sin atribuir consumo de FPGA no medido.
 
 ## Verificación disponible
 
-Ejecute `node --test` y `node --check archivo.js`. En el entorno de A2 se observó Node v24.18.0: **31 pruebas aprobadas, 0 fallidas**, incluyendo pruebas con DOM simulado. Un resumen de otro ejecutor que agrupe por archivo no equivale al conteo de casos individuales. No hay dependencias de prueba externas.
+Ejecute `node --test` y `node --check archivo.js`. En el entorno de A3 se observó Node v24.18.0: **33 pruebas aprobadas, 0 fallidas**, incluyendo pruebas con DOM simulado. Un resumen de otro ejecutor que agrupe por archivo no equivale al conteo de casos individuales. La ejecución directa confirma 14 casos UI, 12 numéricos y 7 legados. No hay dependencias de prueba externas.
 
 | Requisito | Evidencia actual | Límite pendiente |
 |---|---|---|
@@ -35,9 +35,9 @@ Ejecute `node --test` y `node --check archivo.js`. En el entorno de A2 se observ
 | P04 | Tres modulaciones contrastadas con teoría AWGN mediante tres semillas de 120 000 bits; momentos del ruido | No es validación externa de laboratorio. |
 | P05/P06 | Álgebra SC/EGC/MRC, borrados y Alamouti; energía y pareja constantes; topologías/control accesibles | Revisión visual pendiente. |
 | P07 | Rayleigh/Rician, ρ=1, K=0, FIR y trayecto unitario probados | Selectivo SISO estático con taps conocidos; no estimación FIR por pilotos. |
-| P08 | Reproducción, workflows de modos, invalidación tardía, cancelación y exportación por pruebas DOM/Node | No se ejecutó el perfil completo pesado de 39 millones/390 millones de bits. |
+| P08 | Reproducción, workflows de modos, invalidación tardía, cancelación y exportación por pruebas DOM/Node | No se ejecutó el perfil completo pesado de 46,8 millones/390 millones de bits. |
 | P09 | 18 fichas distintas, rutas de controles y cambios de topología con DOM simulado; HTML semántico y CSS adaptable | **No acreditado visualmente** en escritorio/móvil ni con teclado de navegador real por restricción del entorno. |
-| P10 | Ceros conservados, intervalos separados, huecos de evidencia y técnicas conceptuales sin curvas numéricas | Bibliografía primaria y auditoría final pendientes de A3. |
+| P10 | Ceros conservados, intervalos separados, huecos de evidencia y técnicas conceptuales sin curvas numéricas | Bibliografía primaria documentada; revisión/aceptación final pendientes. |
 
 ## Límites deliberados
 
@@ -107,4 +107,29 @@ El resultado contiene `filas`, `replicas`, `bitsProcesados`, `total`, `cancelado
 
 `node --test` incluye pruebas originales P01/P02 más PRBS, RRC, álgebra de diversidad, energía Alamouti, reproducción, preservación RX1, momentos de fading/ruido, BER AWGN, mejora MRC con presupuesto fijo, FIR, LS, relleno, metadatos y cancelación. Las tolerancias de BER usan 7 desviaciones binomiales más 0,001 para dependencia entre bits y aproximación de Q; momentos usan tolerancias explícitas con 10 000 coeficientes/100 000 componentes. Son regresiones reproducibles, no validación externa independiente.
 
-Pendiente de A3: auditoría integrada independiente, bibliografía primaria verificada y revisión final. La verificación real de navegador/teclado/móvil no pudo ejecutarse por restricción de acceso al protocolo local; no se intentó un servidor u otro navegador para eludirla. Hay exportación SVG local y pruebas con DOM simulado, que no sustituyen una inspección visual. El recorrido conceptual de técnicas no numéricas permanece sin curvas.
+A3 documenta la auditoría numérica independiente y las referencias primarias; la revisión final y la integración del candidato continúan pendientes. La verificación real de navegador/teclado/móvil no pudo ejecutarse por restricción de acceso al protocolo local; no se intentó un servidor u otro navegador para eludirla. Hay exportación SVG local y pruebas con DOM simulado, que no sustituyen una inspección visual. El recorrido conceptual de técnicas no numéricas permanece sin curvas.
+
+## Referencias primarias y alcance de su uso
+
+Estas fuentes sustentan los modelos y las convenciones; **no constituyen una validación externa de este código**. La verificación de enlaces/contenido fue realizada por el verificador independiente de A3. Las expresiones específicas de BER Gray y las tolerancias de regresión son derivaciones y decisiones de este proyecto, no resultados atribuidos a esas fuentes.
+
+| Fuente | Concepto sustentado y aplicación en HERMES |
+|---|---|
+| [MathWorks · Filtering](https://www.mathworks.com/help/comm/ug/filtering.html) | Pareja RRC TX/RX, filtrado adaptado y compensación de retardos. Sustenta la separación entre filtros y alineación mostrada en etapas 7, 10 y 11. |
+| [MathWorks · Raised Cosine Receive Filter](https://in.mathworks.com/help/comm/ref/raisedcosinereceivefilter.html) | Muestreo, filtrado receptor y tratamiento del ruido en sistemas sobremuestreados. Motiva **no** trasladar directamente SNR por muestra a la onda RRC: el prototipo conserva esa onda ideal y calcula el ruido en el equivalente a ritmo de símbolo. |
+| [Tse y Viswanath · Fundamentals of Wireless Communication, capítulo 3](https://web.stanford.edu/~dntse/papers/main.pdf) | Canales planos, combinación/diversidad, correlación y Alamouti. Se usa para explicar las hipótesis de independencia y constancia del canal, no para asegurar que cualquier multitrayecto produce diversidad. |
+| [Alamouti · artículo original, copia académica](https://web.stanford.edu/class/ee492/reading/paper5.pdf) | Antecedente primario del código de dos TX y dos tiempos. **Solo se verificó texto indexado; la apertura directa del PDF falló y no se inspeccionó completo.** Las ecuaciones implementadas también se contrastan mediante pruebas algebraicas propias y el texto de Tse/Viswanath. |
+| [NIST · Technical Note 2119](https://nvlpubs.nist.gov/nistpubs/TechnicalNotes/NIST.TN.2119.pdf) | Intervalos binomiales/Wilson y supuestos estadísticos. No justifica usar independencia de bits cuando los errores están correlacionados por símbolos o bloques de fading. |
+| [Kroese · apuntes de Monte Carlo](https://people.smp.uq.edu.au/DirkKroese/ps/montecarlo.pdf) | Réplicas independientes, estimación de medias y error estándar. El intervalo normal de HERMES con ≥30 réplicas es **aproximado y condicionado a variabilidad observada**, no una garantía universal por alcanzar ese número. |
+
+### Límite de la API de estado y de los lotes
+
+`crearEstado(semilla)` conserva PRBS31 y los **generadores aleatorios** entre llamadas a `simular({estado,...})`. **No conserva** un coeficiente de fading parcialmente usado, la posición dentro del bloque de coherencia, pilotos parciales, grupos de bits incompletos, parejas Alamouti parciales ni la memoria de convolución/FIR. Cada llamada inicia su bloque de canal; el relleno y las guardas pertenecen a esa llamada.
+
+Por ello **no se promete equivalencia entre fragmentos arbitrarios y una llamada larga**. Para canales planos, llamadas alineadas en grupos y bloques completos de coherencia (además de pares completos Alamouti) pueden reutilizar el estado sin cortar un bloque. `barrer` alinea sus lotes completos y rechaza una coherencia que no cabe en el máximo; la última fracción se evalúa con relleno identificado. Para multitrayecto, cada lote tiene sus guardas/transitorios: no representa un FIR continuo entre llamadas. El tamaño de lote y las hipótesis se exportan como parte de la ejecución. La comparación independiente de 15 casos de lotificación informada en A3 respalda los casos comprobados, no una garantía de streaming general.
+
+### Estado de cierre A3
+
+El verificador independiente informó sobre el commit A2: 31 casos individuales aprobados (12 UI, 12 numéricos y 7 legados), 63 combinaciones numéricas soportadas con resultados finitos/recuperación sin ruido, 15 comparaciones de lotificación coincidentes y 30 casos algebraicos Alamouti exactos. Tras sus dos observaciones, A3 separó la validación PRBS estadística de los bits didácticos y corrigió la ecuación de propagación temporal de Alamouti, con regresiones RED→GREEN.
+
+La implementación está disponible dentro del modelo declarado; **no se declara aceptación total del proyecto**: P09 real sigue sin comprobarse por política del navegador, no se ejecutaron los perfiles pesados completos y la revisión configurada/integración del candidato A2+A3 siguen a cargo del orquestador. No se intentó eludir el bloqueo mediante servidor, headless, CDP u otra superficie.
