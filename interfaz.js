@@ -1,77 +1,241 @@
-const $ = id => document.getElementById(id);
-const f = n => n.toLocaleString('es-CO',{maximumFractionDigits:4});
-const par = a => `(${a.map(f).join('; ')})`;
-let r = Motor.ejecutar(Motor.inicial, 'QPSK'), paso = 0, s = 0, reloj, zoom = 1;
-const zonas = ['TX','TX','TX','Canal','RX','RX','Evaluación'];
-const enlaces = ['grupo [bits]', 'I/Q [u. relativas]', 'x [u. norm.]', 'y [u. norm.]', 'índice', 'bits RX'];
-tecnicas.forEach(([nombre],i) => $('tecnica').add(new Option(nombre,i)));
-const botones = bloques.map(([nombre],i) => {
-  const b = document.createElement('button');
-  b.dataset.zona = zonas[i]; b.onclick = () => mover(i); $('cadena').append(b);
-  if (enlaces[i]) $('cadena').append(` → ${enlaces[i]} → `);
-  return b;
-});
-function opciones() {
-  $('simbolo').replaceChildren(...r.trazas.map((t,i) => new Option(`${i+1} · ${t.bits}`, i)));
-}
-function pintar() {
-  const t = r.trazas[s], tec = tecnicas[$('tecnica').value];
-  const grupos = r.trazas.map((p,i) => i === s ? `<mark>${p.bits}</mark>` : p.bits).join(' | ');
-  const tasa = `BER = ${r.eb}/${r.bits.length} = ${r.ber}; SER = ${r.es}/${r.trazas.length} = ${r.ser}`;
-  const datos = [
-    [`${r.bits} (${r.bits.length} bits)`, `k = log₂(${r.tabla.length}) = ${r.k} bits/símbolo; ${r.bits.length}/${r.k} = ${r.trazas.length} grupos`, grupos],
-    [`${t.bits} (${r.k} bits)`, `Tabla Gray[${t.bits}] = ${par(t.iq)}`, `${par(t.iq)} · dos coordenadas relativas`],
-    [`I, Q = ${par(t.iq)} (dos amplitudes relativas)`, `x = (I + jQ)/√E; E = Σ(I²+Q²)/${r.tabla.length} = ${r.media}; x = ${par(t.iq)}/√${r.media}`, `x = ${par(t.x)} · una muestra compleja normalizada`],
-    [`x = ${par(t.x)} (complejo normalizado)`, `y = hx + n = 1 × ${par(t.x)} + 0`, `y = ${par(t.y)} · complejo normalizado`],
-    [`y = ${par(t.y)} (complejo normalizado); ${r.tabla.length} candidatos`, `d² = (Iᵧ−I꜀)² + (Qᵧ−Q꜀)²; mínimo = ${f(t.d2[t.indice])} para c = ${par(r.tabla[t.indice].x)}`, `Índice entero ${t.indice} (base cero)`],
-    [`Índice entero ${t.indice}`, `Etiqueta[${t.indice}] = ${t.rx}`, `${t.rx} (${r.k} bits recuperados)`],
-    [`TX: ${r.bits}; RX: ${r.rx} (${r.bits.length} bits por cadena)`, tasa, `${r.rx} · ${tasa}`]
-  ];
-  const [entrada, calculo, salida] = datos[paso], [nombre, objetivo, concepto, fn] = bloques[paso];
-  const afectados = tecnicas.filter(v => v[4].includes(paso)).map(v => v[0]).join(', ');
-  const papel = !tec || !tec[4].includes(paso) ? '' : [,, 'Aquí se preparan los recursos de transmisión.',
-    'Aquí atraviesa los enlaces: las ganancias pueden diferir.', 'Aquí se aprovechan las observaciones antes de decidir.',,
-    'Aquí se evaluaría el efecto comparando muchos bits bajo condiciones equivalentes.'][paso];
-  $('mapa').innerHTML = tec ? `<h3>Recorrido conceptual · ${tec[0]}</h3><p>${tec[1]}</p><p>${tec[2]}</p><p><b>Costo:</b> ${tec[3]}</p><small>No modifica el enlace simulado. La independencia depende del canal; combinar observaciones en AWGN no demuestra diversidad frente al desvanecimiento.</small>` : 'Simulable · enlace ideal sin ramas adicionales.';
-  botones.forEach((b,i) => {
-    const activo = tec?.[4].includes(i);
-    b.textContent = `${zonas[i]} · ${bloques[i][0]}${activo ? ' · diversidad' : ''}`;
-    b.classList.toggle('afectado', !!activo); b.setAttribute('aria-current', i === paso ? 'step' : 'false');
+// Controlador del laboratorio: una realización persistente, un único motor compartido.
+const Aplicacion = (() => {
+  'use strict';
+  const $=id=>document.getElementById(id),{esc,tabla}=Grafico;
+  const etapas=Docente.etapas;
+  const estado={resultado:null,estadistica:null,paso:0,simbolo:0,sucio:false,ejecutando:false,
+    control:null,generacion:0,reloj:null,zoom:1,seleccionado:false,ejemploActivo:false,modo:'didactico',onda:null};
+  const numero=id=>Number($(id).value);
+  const mensaje=t=>$('aviso').textContent=t;
+  function configuracion() {
+    const tecnica=$('tecnica').value,ramas=numero('ramas');
+    if(tecnica==='SISO'&&ramas!==1) throw Error('SISO requiere una RX. Elija SC, EGC o MRC para varias ramas.');
+    const c={formato:$('formato').value,canal:$('canal').value,tecnica,ramas,
+      semilla:numero('semilla'),snrDb:numero('snr'),eje:$('eje').value,rho:numero('rho'),
+      coherencia:numero('coherencia'),csi:$('csi').value,pilotos:numero('pilotos'),fuente:$('fuente').value};
+    if($('kzero').checked)c.kLineal=0;else c.kDb=numero('kdb');
+    if(c.canal==='multitrayecto') {
+      c.taps=$('taps').value.split(';').map(texto=>{
+        const v=texto.trim().split(':').map(Number);
+        if(v.length!==3||v.some(x=>!Number.isFinite(x)))throw Error('Trayectos: use retardo:I:Q separados por punto y coma.');
+        return {retardo:v[0],h:v.slice(1)};
+      });
+      c.ecualizador={longitud:numero('fir'),retardo:numero('retardo')};
+    }
+    return Numerico.configurar(c);
+  }
+  function detener() {clearInterval(estado.reloj);estado.reloj=null;$('pausar').disabled=true;}
+  function cancelar() {if(estado.control)estado.control.aborted=true;detener();}
+  function invalidar() {
+    cancelar();estado.generacion++;estado.sucio=true;estado.estadistica=null;
+    $('curvas').innerHTML='';$('resultados').innerHTML='';$('ganancias').innerHTML='';
+    $('estadoBarrido').textContent='Resultados invalidados: cambió un parámetro. Vuelva a ejecutar.';
+    mensaje('Cambios sin aplicar. La cadena anterior está identificada como obsoleta; aplique para recalcular.');
+    $('progreso').value=0;if(estado.resultado)pintar();
+    habilitarExportacion();
+  }
+  function habilitarExportacion() {
+    const invalido=estado.sucio||estado.ejecutando||(!estado.resultado&&!estado.estadistica);
+    for(const id of ['exportarJSON','exportarCSV','exportarSVG'])$(id).disabled=invalido;
+  }
+  function aplicar() {
+    detener();cancelar();estado.generacion++;
+    try {
+      const c=configuracion(),ondaConfig={sps:numero('sps'),beta:numero('beta'),span:numero('span')};
+      Numerico.rrc(ondaConfig.sps,ondaConfig.beta,ondaConfig.span);
+      if($('fuente').value==='manual') {
+        if(!/^[01]{1,240}$/.test($('bits').value))throw Error('Fuente didáctica: ingrese de 1 a 240 bits binarios.');
+        c.bits=$('bits').value;
+      } else {
+        c.cantidadBits=numero('longitud');
+        if(!Number.isInteger(c.cantidadBits)||c.cantidadBits<1||c.cantidadBits>240)throw Error('PRBS didáctica: de 1 a 240 bits; use modos estadísticos para presupuestos mayores.');
+      }
+      const resultado=Numerico.simular({...c,limiteTrazas:240});
+      estado.resultado=resultado;estado.ondaConfig=ondaConfig;estado.sucio=false;
+      estado.estadistica=null;estado.paso=0;estado.simbolo=0;estado.seleccionado=estado.ejemploActivo&&c.semilla===79&&c.bits==='101100011101';
+      $('curvas').innerHTML='';$('resultados').innerHTML='';$('ganancias').innerHTML='';
+      $('estadoBarrido').textContent='Sin resultados estadísticos actuales.';
+      $('simbolo').replaceChildren(...resultado.trazas.map((t,i)=>new Option(`${i+1} · ${t.bits}${t.relleno?' · relleno parcial/completo':''}`,i)));
+      $('simbolo').value='0';mensaje('Configuración aplicada. Navegar conserva exactamente canal, ruido y bits.');
+      pintar();habilitarExportacion();return true;
+    } catch(error) {estado.sucio=true;estado.estadistica=null;if(estado.resultado)pintar();mensaje(`${error.message} No se ejecutó la combinación incompatible.`);habilitarExportacion();return false;}
+  }
+  function pintar() {
+    const r=estado.resultado;if(!r)return;
+    const s=estado.simbolo,t=r.trazas[s],c=r.parametros;
+    estado.onda=Numerico.onda(r.trazas.map(v=>v.x),{...estado.ondaConfig,seleccion:s});
+    if(c.tecnica==='Alamouti') estado.onda.antenas=[0,1].map(antena=>{
+      const slots=r.trazas.filter((_,i)=>i%2===0).flatMap(v=>v.tx.map(fila=>fila[antena]));
+      return Numerico.onda(slots,{...estado.ondaConfig,seleccion:Math.floor(s/2)*2});
+    });
+    const d=Docente.ficha(estado.paso,r,s,estado.onda),conceptual=$('conceptual').value;
+    $('identidad').textContent=`Motor ${r.version} · ${c.formato} · ${c.canal} / ${c.tecnica} · semilla ${r.semilla} · ${c.snrDb} dB ${c.eje}${estado.sucio?' · OBSOLETO: cambios sin aplicar':''}${estado.seleccionado?' · CASO DIDÁCTICO SELECCIONADO, no Monte Carlo':''}`;
+    $('topologia').innerHTML=Grafico.topologia(c,conceptual);
+    $('cadena').innerHTML=etapas.map(([nombre,zona],i)=>`<button type="button" data-etapa="${i}" data-zona="${zona}" aria-current="${i===estado.paso?'step':'false'}" class="${[5,7,11,12,16].includes(i)&&c.tecnica!=='SISO'?'diversidad':''}">${i+1}. ${esc(nombre)}${[5,7,11,12,16].includes(i)&&c.tecnica!=='SISO'?' · diversidad':''}</button>`).join('');
+    $('titulo').textContent=`${estado.paso+1}/18 · ${d.nombre} · símbolo ${s+1}: ${t.bits}`;
+    const figura=Grafico.etapa(d.visual,r,s,estado.onda,estado.zoom);
+    $('ficha').innerHTML=`<h3>Objetivo</h3><p>${esc(d.objetivo)}</p><h3>Entrada</h3><p>${esc(d.entrada)}</p>
+      <details><summary>Concepto y cálculo con los valores de esta realización</summary><p>${esc(d.concepto)}</p>
+      <math display="block"><mtext>${esc(d.calculo)}</mtext></math>
+      <p>${esc(d.calculo)}</p><p>Variables: x es símbolo TX normalizado; y observación; z salida compensada; h ganancia; n ruido complejo; N₀ potencia del ruido; k bits/símbolo.</p></details>
+      <h3>Visualización</h3><div class="grafica ${estado.zoom>1?'ampliada':''}">${figura}</div>
+      <h3>Salida</h3><p>${esc(d.salida)} → ${esc(etapas[estado.paso+1]?.[0]||'volver a la hipótesis y contrastar con datos')}.</p>
+      <details><summary>Diversidad: papel y recursos de este bloque</summary><p>${esc(d.diversidad)}</p><p>${esc(c.tecnica==='SISO'?'Una TX y una RX, sin diversidad numérica.':`${c.tecnica}: canales adicionales no son energía transmitida gratuita; RX agrega hardware. Pilotos y guardas reducen tasa útil.`)}</p></details>
+      <details><summary>Ver código de la función utilizada</summary><pre>${esc(d.fn.toString())}</pre></details>
+      <details><summary>${esc(d.pregunta)}</summary><p>${esc(d.respuesta)}</p></details>`;
+    $('mapa').innerHTML=conceptual?`<h3>Recorrido conceptual · ${Docente.conceptos[conceptual].nombre}</h3><p>${esc(Docente.conceptos[conceptual].texto)}</p><p><b>Costo:</b> ${esc(Docente.conceptos[conceptual].costo)}</p><p>No modifica la realización numérica ${c.tecnica}. No se generan curvas de esta técnica.</p>`:`<p>Simulable: ${c.tecnica}, ${c.canal}; ${c.ramas} RX. En AWGN varias observaciones producen ganancia de combinación, no diversidad frente a fading. Con ρ=1 los coeficientes Rayleigh coinciden; el ruido sigue independiente.</p>`;
+    $('anterior').disabled=estado.paso===0;$('siguiente').disabled=estado.paso===17;
+  }
+  function mover(p) {detener();estado.paso=Math.max(0,Math.min(17,p));pintar();}
+  function cambiarModo() {
+    cancelar();estado.generacion++;estado.modo=$('modo').value;estado.estadistica=null;
+    $('estadistico').hidden=estado.modo==='didactico';
+    $('tituloEstadistico').textContent=estado.modo==='investigacion'?'Investigación: compare recursos bajo condiciones equivalentes':'Simulación: QPSK, 8-QAM y 16-QAM';
+    $('curvas').innerHTML='';$('resultados').innerHTML='';$('ganancias').innerHTML='';
+    $('estadoBarrido').textContent='Sin resultados del modo actual.';habilitarExportacion();
+  }
+  function variantes(c) {
+    if(estado.modo!=='investigacion')return [{nombre:c.tecnica,config:c}];
+    if(c.canal==='multitrayecto'||c.tecnica==='Alamouti')throw Error('La comparación de investigación usa canales planos y diversidad RX. Seleccione SISO/SC/EGC/MRC; Alamouti y FIR siguen disponibles en simulación.');
+    if($('comparacion').value==='correlacion') {
+      if(c.canal!=='rayleigh')throw Error('Comparación de ρ requiere canal Rayleigh; no se cambia el modelo silenciosamente.');
+      return [0,.5,1].map(rho=>({nombre:`MRC ${c.ramas} RX · ρ=${rho}`,config:{...c,tecnica:'MRC',rho}}));
+    }
+    if($('comparacion').value==='rician') {
+      if(c.canal!=='rician')throw Error('Comparación K requiere canal Rician.');
+      return [0,1,10].map(kLineal=>{const config={...c,tecnica:'MRC',kLineal};delete config.kDb;return {nombre:`MRC ${c.ramas} RX · K=${kLineal}`,config};});
+    }
+    const v=[{nombre:'SISO · 1 RX',config:{...c,tecnica:'SISO',ramas:1}}];
+    for(let ramas=2;ramas<=c.ramas;ramas++)v.push({nombre:`MRC · ${ramas} RX`,config:{...c,tecnica:'MRC',ramas}});
+    if(c.ramas>1)for(const tecnica of ['SC','EGC'])v.push({nombre:`${tecnica} · ${c.ramas} RX`,config:{...c,tecnica}});
+    return v;
+  }
+  function rangoSNR() {
+    const a=numero('inicioSNR'),b=numero('finSNR'),paso=numero('pasoSNR');
+    if(![a,b,paso].every(Number.isFinite)||a>b||paso<=0||a< -40||b>100||(b-a)/paso>200)throw Error('Rango SNR inválido: inicio ≤ fin, paso positivo, máximo 201 puntos entre −40 y 100 dB.');
+    return Array.from({length:Math.floor((b-a)/paso+1e-8)+1},(_,i)=>+(a+i*paso).toFixed(6));
+  }
+  function mostrarResultados() {
+    const e=estado.estadistica;if(!e)return;
+    $('curvas').innerHTML=Grafico.curvas(e.filas);
+    $('resultados').innerHTML=tabla(['Serie','SNR / eje','Bits erróneos / útiles','BER','SER','EVM','Incertidumbre','Estado'],e.filas.map(v=>[
+      v.serie,`${v.snrDb} dB ${v.eje}`,`${v.eb}/${v.bitsEvaluados}`,v.ber===0?`0/${v.bitsEvaluados}, no BER nula probada`:v.ber,
+      `${v.es}/${v.simbolosEvaluados} = ${v.ser}`,v.evm,
+      v.intervaloBER?.superiorCero?`Límite 95% independiente: ${v.intervaloBER.superiorCero}`:v.incertidumbreReplicas?.errorEstandar!==null&&v.incertidumbreReplicas?`EE réplicas=${v.incertidumbreReplicas.errorEstandar}; n=${v.incertidumbreReplicas.numero}`:'Presupuesto parcial/sin intervalo independiente',
+      v.completa?'Completo':'Parcial: cancelado'
+    ]));
+    if(estado.modo==='investigacion')mostrarGanancias();
+  }
+  function mostrarGanancias() {
+    if(!estado.estadistica)return;
+    const objetivo=numero('objetivoBER');
+    if(!(objetivo>0&&objetivo<1)){$('ganancias').textContent='BER objetivo debe estar entre 0 y 1.';return;}
+    const series=[...new Set(estado.estadistica.filas.map(v=>v.serie))];
+    const puntos=series.map(serie=>({serie,snr:Numerico.snrObjetivo(estado.estadistica.filas.filter(v=>v.serie===serie&&v.completa),objetivo)}));
+    const base=puntos[0]?.snr;
+    $('ganancias').innerHTML='<h3>Ganancia horizontal y costo</h3>'+tabla(['Serie','SNR requerida','Ahorro frente a base','Ahorro frente a MRC L−1'],puntos.map((p,i)=>{
+      const actual=estado.estadistica.variantes.find(v=>p.serie.endsWith(v.nombre));
+      const anterior=actual&&actual.config.tecnica==='MRC'?estado.estadistica.variantes.find(v=>v.config.ramas===actual.config.ramas-1&&(v.config.tecnica==='MRC'||v.config.tecnica==='SISO')):null;
+      const ant=anterior?puntos.find(v=>v.serie.endsWith(anterior.nombre))?.snr:null;
+      return [p.serie,p.snr===null?'Objetivo sin resolver':`${Docente.f(p.snr)} dB`,p.snr===null||base===null?'Objetivo sin resolver':`${Docente.f(base-p.snr)} dB`,p.snr===null||ant===null||ant===undefined?'Objetivo sin resolver':`${Docente.f(ant-p.snr)} dB`];
+    }))+'<p>Interpolación log BER solo con puntos positivos y ≥20 errores que encierren la meta. Antenas/cadenas RX adicionales y pilotos tienen costo; no se atribuye consumo de FPGA. En comparaciones de ρ/K el cambio es de canal, no ahorro marginal por otra antena.</p>';
+  }
+  async function ejecutarBarrido() {
+    if(estado.ejecutando)return;
+    if(!aplicar())return;
+    let lista,snrs,c;
+    try {c=configuracion();c.fuente='prbs';lista=variantes(c);snrs=rangoSNR();}
+    catch(error){mensaje(error.message);return;}
+    const formatos=estado.modo==='simulacion'?['QPSK','8-QAM','16-QAM']:[c.formato];
+    const iteraciones=numero('iteraciones'),cantidadBits=numero('presupuesto'),loteBits=numero('lote');
+    const total=lista.length*snrs.length*formatos.length*iteraciones*cantidadBits;
+    $('pronostico').textContent=`Presupuesto: ${total.toLocaleString('es-CO')} bits útiles, ${lista.length} condición(es), ${snrs.length} punto(s), ${iteraciones} réplica(s). Lotes máximos ${loteBits} bits; no se asignan millones de puntos gráficos. Puede cancelar entre lotes.`;
+    estado.control={aborted:false};estado.ejecutando=true;$('cancelar').disabled=false;$('ejecutar').disabled=true;
+    const control=estado.control,generacion=estado.generacion;
+    const salida={version:Numerico.version,parametros:{...c,snrs,formatos,iteraciones,cantidadBits,loteBits},
+      semilla:c.semilla,modo:estado.modo,variantes:lista,filas:[],replicas:[],bitsProcesados:0,total,cancelado:false,
+      nota:'Fuente PRBS31 no seleccionada. Igual primera rama, bits y semilla para comparaciones; onda ideal fuera de Monte Carlo.'};
+    habilitarExportacion();$('progreso').value=0;
+    try {
+      for(const v of lista) {
+        if(control.aborted){salida.cancelado=true;break;}
+        const antes=salida.bitsProcesados;
+        const parcial=await Numerico.barrer({...v.config,snrs,formatos,iteraciones,cantidadBits,loteBits,control,
+          onProgress:p=>{
+            if(generacion!==estado.generacion)return;
+            $('progreso').value=(antes+p.bitsProcesados)/total;
+            $('estadoBarrido').textContent=`${v.nombre}: ${antes+p.bitsProcesados}/${total} bits procesados. ${p.formato}, ${p.snrDb} dB, réplica ${p.iteracion+1}.`;
+          }});
+        salida.bitsProcesados+=parcial.bitsProcesados;
+        salida.filas.push(...parcial.filas.map(f=>({...f,serie:`${f.formato} · ${v.nombre}`})));
+        salida.replicas.push(...parcial.replicas.map(r=>({...r,condicion:v.nombre})));
+        salida.cancelado=parcial.cancelado;
+        if(parcial.cancelado)break;
+      }
+      if(generacion===estado.generacion) {
+        estado.estadistica=salida;mostrarResultados();
+        $('estadoBarrido').textContent=`${salida.cancelado?'Cancelado: resultados parciales':'Finalizado'} · ${salida.bitsProcesados}/${total} bits. Ningún cero se sustituye por BER ficticia.`;
+      }
+    } catch(error) {
+      if(generacion===estado.generacion){mensaje(error.message);$('estadoBarrido').textContent='Barrido no completado; revise presupuesto y combinaciones. No se publican resultados inventados.';}
+    } finally {
+      estado.ejecutando=false;$('cancelar').disabled=true;$('ejecutar').disabled=false;habilitarExportacion();
+    }
+    return estado.estadistica;
+  }
+  function exportacion(tipo) {
+    if(estado.sucio)throw Error('Resultados obsoletos: aplique la configuración.');
+    const r=estado.resultado,e=estado.estadistica;
+    if(tipo==='json')return Numerico.json(e||{...r,modo:'didactico',onda:estado.ondaConfig,simbolo:estado.simbolo,
+      casoDidacticoSeleccionado:estado.seleccionado});
+    if(tipo==='svg')return e?Grafico.curvas(e.filas):Grafico.constelacion(r.tabla,r.trazas[estado.simbolo],{zoom:estado.zoom});
+    const resultado=e||{filas:[{formato:r.parametros.formato,snrDb:r.parametros.snrDb,eje:r.parametros.eje,
+      esN0Db:r.parametros.esN0Db,n0:r.parametros.n0,tasaUtil:r.parametros.tasaUtil,...r,completa:true,iteracionesCompletas:1}]};
+    const csv=Numerico.csv(resultado).split('\n'),q=v=>'"'+String(v).replaceAll('"','""')+'"';
+    const meta=[Numerico.version,r.semilla,JSON.stringify(e?{base:e.parametros,variantes:e.variantes}:{configuracion:r.parametros,onda:estado.ondaConfig}),e?'estadistico':estado.seleccionado?'didactico seleccionado':'didactico'];
+    return 'version,semillaBase,parametrosJSON,origen,serie,'+csv[0]+'\n'+csv.slice(1).map((row,i)=>meta.map(q).join(',')+','+q(resultado.filas[i].serie||r.parametros.tecnica)+','+row).join('\n');
+  }
+  function descargar(tipo) {
+    try {
+      const contenido=exportacion(tipo),mime={json:'application/json',csv:'text/csv;charset=utf-8',svg:'image/svg+xml'}[tipo];
+      const url=URL.createObjectURL(new Blob([contenido],{type:mime})),a=document.createElement('a');
+      a.href=url;a.download=`hermes-${Numerico.version}-semilla-${estado.resultado.semilla}.${tipo}`;a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    } catch(error){mensaje(error.message);}
+  }
+  function ejemplo() {
+    const valores={formato:'QPSK',fuente:'manual',bits:'101100011101',canal:'rayleigh',tecnica:'SISO',ramas:'1',
+      semilla:'79',snr:'8',eje:'Es/N0',coherencia:'1',csi:'perfecta',rho:'0',modo:'didactico'};
+    for(const [id,v] of Object.entries(valores))$(id).value=v;
+    cambiarModo();aplicar();estado.ejemploActivo=true;estado.seleccionado=true;pintar();
+    mensaje('CASO DIDÁCTICO SELECCIONADO: semilla 79, primer enlace en desvanecimiento profundo. Observe el error; luego elija MRC y 2 RX, aplique y compare h₁/n₁ conservados. Este caso no entra al Monte Carlo.');
+  }
+  $('form').addEventListener('submit',e=>{e.preventDefault();aplicar();});
+  $('form').addEventListener('input',invalidar);
+  $('estadistico').addEventListener('input',e=>{if(e.target?.id==='objetivoBER'){mostrarGanancias();return;}invalidar();});
+  $('modo').addEventListener('change',cambiarModo);
+  $('simbolo').addEventListener('change',()=>{estado.simbolo=numero('simbolo');mover(estado.paso);});
+  for(const id of ['cadena','topologia'])$(id).addEventListener('click',e=>{if(e.target?.dataset?.etapa!==undefined)mover(+e.target.dataset.etapa);});
+  $('conceptual').addEventListener('change',()=>mover(estado.paso));
+  $('anterior').addEventListener('click',()=>mover(estado.paso-1));$('siguiente').addEventListener('click',()=>mover(estado.paso+1));
+  $('reiniciar').addEventListener('click',()=>{estado.simbolo=0;$('simbolo').value='0';mover(0);});
+  $('pausar').addEventListener('click',detener);
+  $('reproducir').addEventListener('click',()=>{
+    detener();if(estado.paso===17)estado.paso=0;
+    if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){mover(estado.paso+1);mensaje('Movimiento reducido: avance manual sin temporizador.');return;}
+    $('pausar').disabled=false;estado.reloj=setInterval(()=>{estado.paso++;pintar();if(estado.paso===17)detener();},3500);
   });
-  if (tec) $('mapa').insertAdjacentHTML('beforeend', ramasConceptuales($('tecnica').value));
-  $('identidad').textContent = `Motor T1.1 · ${r.formato} · ${r.bits} · ideal determinista, sin semilla`;
-  $('titulo').textContent = `${paso+1}/7 · ${nombre} · símbolo ${s+1}: ${t.bits}`;
-  const vecinos = r.tabla.filter(p => Math.abs(p.iq[0]-t.iq[0])+Math.abs(p.iq[1]-t.iq[1]) === 2);
-  const candidatos = r.tabla.map((p,i) => `${p.bits}: ${par(p.iq)} → ${par(p.x)}; d² = ${f(t.d2[i])}`).join('\n');
-  $('ficha').innerHTML = `<h3>Objetivo</h3><p>${objetivo}</p><h3>Entrada</h3><p>${entrada}</p>
-    <h3>Concepto</h3><p>${concepto}</p><h3>Cálculo</h3><p>${calculo}</p>
-    <details><summary>Operaciones por candidato: etiqueta, I/Q, punto normalizado y distancia</summary><pre>${candidatos}</pre></details>
-    <h3>Visualización</h3><p>${grupos}</p><figure>${constelacion(r.tabla,t,zoom)}<figcaption>Puntos: símbolos TX. Anillo: observación RX ${par(t.y)}. Líneas discontinuas: fronteras de decisión.</figcaption></figure>
-    <button id="zoom">${zoom === 1 ? 'Ampliar' : 'Restablecer'} gráfico</button><p>Amplitud |x| = ${f(Math.hypot(...t.x))}; fase atan2(Q,I) = ${f(Math.atan2(t.x[1],t.x[0])*180/Math.PI)}°; energía |x|² = ${f(t.x[0]**2+t.x[1]**2)}. Vecinos: ${vecinos.map(v => v.bits).join(', ')}.</p>
-    <h3>Salida</h3><p>${salida} → ${bloques[paso+1]?.[0] || 'fin del recorrido'}.</p>
-    <h3>Diversidad</h3><p>Simulación SISO: sin diversidad. ${papel} ${afectados ? 'Técnicas relacionadas en el mapa: '+afectados : 'Esta operación no crea ni combina observaciones.'}</p>
-    <h3>Código y comprensión</h3><details><summary>Ver función ejecutada</summary><pre id="codigo"></pre></details>
-    <details><summary>${paso === 6 ? '¿Este resultado demuestra una mejora de BER?' : '¿Por qué se recupera el grupo elegido?'}</summary><p>La muestra ${par(t.y)} coincide con el punto de ${t.rx}; su distancia es cero. ${tasa} describe este mensaje ideal, no una mejora estadística ni el efecto de otra antena.</p></details>`;
-  $('codigo').textContent = fn.toString();
-  $('zoom').onclick = () => {zoom = zoom === 1 ? 1.2 : 1; pintar(); $('zoom').focus()};
-  $('anterior').disabled = !paso; $('siguiente').disabled = paso === 6;
-}
-function pausa() {clearInterval(reloj); reloj = null; $('pausar').disabled = true}
-function mover(i) {pausa(); paso = i; pintar()}
-$('anterior').onclick = () => mover(paso-1); $('siguiente').onclick = () => mover(paso+1);
-$('reiniciar').onclick = () => {s = 0; $('simbolo').value = '0'; mover(0)};
-$('reproducir').onclick = () => {
-  pausa(); if (paso === 6) mover(0); $('pausar').disabled = false;
-  reloj = setInterval(() => {paso++; pintar(); if (paso === 6) pausa()}, 3000);
-};
-$('pausar').onclick = pausa;
-$('simbolo').onchange = () => {s = +$('simbolo').value; mover(paso)};
-$('tecnica').onchange = () => mover(paso);
-$('form').oninput = () => {pausa(); $('aviso').textContent = 'Cambios sin aplicar. Se muestra la última configuración aplicada.'};
-$('form').onsubmit = e => {
-  e.preventDefault(); pausa();
-  try {r = Motor.ejecutar($('bits').value, $('formato').value)}
-  catch (error) {$('aviso').textContent = `${error.message} Se conserva el recorrido anterior.`; return}
-  $('aviso').textContent = 'Configuración aplicada.'; s = 0; opciones(); mover(0);
-};
-opciones(); mover(0);
+  $('zoom').addEventListener('click',()=>{estado.zoom=estado.zoom===1?1.25:1;pintar();$('zoom').textContent=estado.zoom===1?'Ampliar gráfico':'Restablecer gráfico';});
+  $('realizacion').addEventListener('click',()=>{$('semilla').value=String((numero('semilla')+1)>>>0);aplicar();});
+  $('ejemplo').addEventListener('click',ejemplo);
+  $('ejecutar').addEventListener('click',ejecutarBarrido);$('cancelar').addEventListener('click',cancelar);
+  $('altaPrecision').addEventListener('click',()=>{$('iteraciones').value='100';$('presupuesto').value='100000';invalidar();});
+  for(const [id,tipo] of [['exportarJSON','json'],['exportarCSV','csv'],['exportarSVG','svg']])$(id).addEventListener('click',()=>descargar(tipo));
+  $('decidirManual').addEventListener('click',()=>{
+    const z=[numero('manualI'),numero('manualQ')];if(!z.every(Number.isFinite)){mensaje('Observación manual no finita.');return;}
+    const r=estado.resultado,d=Motor.decidir(z,r.tabla);
+    $('decisionManual').innerHTML=Grafico.constelacion(r.tabla,{x:r.trazas[estado.simbolo].x,z,bits:''})+`<p>Muestra ${esc(Docente.par(z))}: ${r.tabla[d.indice].bits}; d²=${Docente.f(d.d2[d.indice])}. BER del experimento sin modificar.</p>`;
+  });
+  aplicar();cambiarModo();detener();
+  return {estado,etapas,configuracion,aplicar,pintar,mover,invalidar,cambiarModo,ejecutarBarrido,cancelar,exportacion,ejemplo};
+})();

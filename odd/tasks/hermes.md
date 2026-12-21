@@ -3,9 +3,9 @@
 Objetivo: que un estudiante pueda explicar la decisión sobre un grupo de bits y contrastar un caso individual con una tasa de errores. Alcance: prompt maestro completo, aplicación local en español sin dependencias de compilación. Conservar el documento original.
 
 - [x] T1: recorrido ideal interactivo para los tres mapeos, pruebas P01/P02 y parte ideal de P03; mapa conceptual desde el inicio.
-- [ ] T2: pulso RRC, AWGN, PRBS y teoría; P03/P04.
-- [ ] T3: Rayleigh, diversidad RX y Alamouti con trazas reproducibles; P05/P06 y correlación de P07.
-- [ ] T4: Rician y multitrayecto con ecualización; completar P07.
+- [x] T2: pulso RRC, AWGN, PRBS y teoría; P03/P04.
+- [x] T3: Rayleigh, diversidad RX y Alamouti con trazas reproducibles; P05/P06 y correlación de P07.
+- [x] T4: Rician y multitrayecto con ecualización; completar P07.
 - [ ] T5: modos estadísticos, exportaciones, incertidumbre y verificación integrada P08–P10.
 
 Ruta: escritor delegado por tarea (varios módulos, pruebas y documentación). Pruebas funcionales locales; TDD estricto activado por las instrucciones actuales (RED → GREEN → REFACTOR), ejecutor: `node --test`. Primera prueba: `node --test`. Estimación total superior a 400 líneas. Repositorio Git existente, base `6a1a721`. Integración local en `main` autorizada explícitamente; sin push ni PR. Siguiente paso: correcciones de auditoría.
@@ -26,7 +26,7 @@ Conservar las constelaciones, el detector independiente y el prompt maestro orig
 Documento canónico: `odd/tasks/hermes.md`; la copia histórica `odd/hermes/tasks/hermes.md` no es fuente de progreso nuevo.
 
 - [x] A1: motor compartido reproducible: PRBS31, RRC/filtro adaptado, AWGN, fading, diversidad RX/Alamouti, multitrayecto/ecualización, métricas y simulación estadística; pruebas deterministas.
-- [ ] A2: integrar cadena pedagógica, topologías correctas, visualizaciones específicas, controles de canal/diversidad y modos didáctico/estadístico/investigación con exportación.
+- [x] A2: integrar cadena pedagógica, topologías correctas, visualizaciones específicas, controles de canal/diversidad y modos didáctico/estadístico/investigación con exportación.
 - [ ] A3: verificación integrada, matriz de auditoría, documentación y revisión nativa; integrar commits verificados en main local.
 
 Ruta por tarea: delegada (A1/A2: varios archivos y lógica nueva; A3: ejecución y verificación independiente).
@@ -34,8 +34,8 @@ Estimación: 2150–3350 líneas; 400 líneas es una guía, no un motivo para co
 Entrega: integración local en main solicitada por el usuario; no se crean PR ni se realizan operaciones remotas.
 Aceptación: una sola fuente de cálculo, semilla reproducible, técnicas conceptuales identificadas, no inventar resultados BER ni evidencias visuales.
 Comprobaciones: `node --test`, comprobaciones de sintaxis, humo de interfaz cuando el entorno lo permita. Registrar cada fallo y limitación.
-RDD: activado globalmente; consentimiento por candidato aún pendiente. Base de revisión: `6a1a721`.
-Próximo paso: A2, conectar el motor compartido sin inventar capacidades de onda no implementadas.
+RDD: activado globalmente; A1 revisada/aprobada con acknowledgement exacto consumido. Base revisada e integrada en main local: `23c5fd15569acac1dcc799af79e57385a81f6f0c`. A2 pendiente de su propio candidato.
+Próximo paso: A3, verificación independiente y revisión nativa de A2; integrar solo después del resultado observado.
 
 ## Evidencia A1
 
@@ -46,4 +46,16 @@ Próximo paso: A2, conectar el motor compartido sin inventar capacidades de onda
 - Límites explícitos: onda solo ideal; selectivo solo SISO con taps estáticos conocidos, guardas/transitorios y FIR limitado a 64 taps; tasa piloto asintótica. Técnicas conceptuales se rechazan. No se acreditan teclado/móvil, GUI completa ni bibliografía externa en A1.
 - Humo de ejecución: API CommonJS ejecutada por pruebas, incluido barrido asíncrono cancelado; navegador pendiente de A2/A3 porque el motor aún no está conectado.
 - Reversión: retirar `motor-numerico.js` y `motor-numerico.test.js`, sección Motor numérico A1 de README y esta evidencia; el motor ideal y toda T1 permanecen intactos.
-- Commit: pendiente de registrar identidad después de crear la unidad `feat(engine): add reproducible communication simulation core`. Revisión nativa pendiente del orquestador; sin integración main ni operaciones remotas desde A1.
+- Commit A1: `23c5fd15569acac1dcc799af79e57385a81f6f0c`, `feat(engine): add reproducible communication simulation core`. El orquestador confirmó revisión aprobada, acknowledgement exacto consumido y fast-forward de main local a este commit; luego volvió a fix/hermes-audit. Sin operaciones remotas.
+
+## Evidencia A2
+
+- Ruta delegada: interfaz/configuración/docencia/gráficos con lógica nueva en varios archivos. A2 implementa la superficie completa del motor soportado; no declara completa la auditoría integrada.
+- TDD estricto: RED inicial observó 5 fallos del nuevo harness/UI y del límite de lote. Regresiones posteriores fallaron por publicación tardía al cambiar de modo, pérdida de la marca de caso seleccionado y falta de indicación visible de obsolescencia; cada una se corrigió antes del GREEN.
+- GREEN observado con Node v24.18.0: `node --test`, 31 pruebas aprobadas, 0 fallidas. Los 19 casos numéricos/legados se conservan y hay 12 casos DOM/UI. `node --check` de motor-numerico.js, docente.js, grafico.js, interfaz.js e interfaz.test.js y `git diff --check`: sin errores. No se equipara un resumen por archivos de otro ejecutor con este conteo individual.
+- Accesible en UI: 18 fichas con datos reales/código/preguntas, fuentes, pulso/retardos y TX Alamouti, canales, CSI, diversidad/FIR, decisión manual separada, caso profundo semilla79, tres modos, progreso/cancelación, comparación de recursos/ρ/K, ganancias objetivo y exportación con procedencia. Cambiar bloque no regenera aleatoriedad.
+- R3-001 de A1: regresión RED prueba que la coherencia no puede agrandar ilimitadamente loteBits; el barrido rechaza una coherencia que no cabe. No se reabrió la revisión consumida.
+- Humo de ejecución: arranque de los scripts reales y eventos en DOM simulado; 18 etapas, Alamouti, LS, FIR, comparación y exportaciones. **Navegador real no disponible:** el intento del orquestador fue bloqueado por política de file://; no se usó servidor/headless/CDP ni otra superficie para eludirlo. Teclado/visual móvil reales quedan sin verificar.
+- Pendientes exactos de A3/T5: bibliografía primaria verificada y auditoría independiente final; limitación explícita de P09 real (no cerrar como aprobada), comprobación de entrega/candidato y registro del commit. Los perfiles pesados completos no se ejecutaron. Onda ruidosa sobremuestreada, diversidad selectiva y estimación selectiva siguen fuera del modelo numérico declarado.
+- Reversión: revertir esta unidad A2 restaura index.html, estilo.css, interfaz.js, docente.js, grafico.js y README, retira interfaz.test.js y el guard de tamaño de lote en motor-numerico.js; conserva íntegra A1. Reconciliar estas casillas al revertir.
+- Commit A2: identidad pendiente del commit que cierra esta unidad; el orquestador la registra en la actualización siguiente para evitar una autorreferencia imposible. Sin revisión nativa ni merge por el escritor.

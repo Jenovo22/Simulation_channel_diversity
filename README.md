@@ -1,40 +1,53 @@
-# HERMES 62861 · Recorrido ideal
+# HERMES 62861 · Laboratorio de modulación y diversidad
 
-**Abra `index.html` con un navegador moderno** (doble clic o, en Linux, `xdg-open index.html`). Mantenga los archivos en la misma carpeta. No requiere internet, servidor ni instalación. Node solo se usa para verificar el motor: desde esta carpeta ejecute `node --test`.
+**Abra `index.html` con un navegador moderno.** No requiere internet, servidor, paquetes ni compilación. Mantenga todos los archivos juntos. Es un prototipo educativo, no un producto institucional aprobado.
 
 ## Guía de cinco minutos
 
-1. **Siga el grupo `10`.** Al abrir, la fuente contiene `101100011101`. Pulse **Siguiente**: en QPSK el primer grupo ocupa (1, −1). Avance a normalización: ambas coordenadas se dividen entre √2.
-2. **Prediga la decisión.** El canal entrega la misma muestra. Abra las operaciones por candidato: solo `10` tiene distancia cero. Llegue a evaluación y distinga 0/12 bits de 0/6 símbolos erróneos.
-3. **Cambie la geometría.** Elija **8-QAM → Aplicar configuración**. Debe ver `101 | 100 | 011 | 101`: el primer grupo es (3, −1)/√6. Seleccione el segundo símbolo y observe el cambio de punto. Esta 8-QAM es rectangular, no 8-PSK; otras geometrías dan otras distancias.
-4. **Compare con 16-QAM.** Aplique el cambio: ahora hay tres grupos de cuatro bits y se usa √10 como divisor. Pruebe una cadena propia; si no contiene grupos completos, la pantalla conserva la última ejecución válida y avisa del error.
-5. **Explore la diversidad.** Elija espacial RX, observe el enlace adicional descrito y los bloques con contorno y etiqueta. ¿Cambió la decisión? No: cambió el mapa, no la simulación. Explique qué observación adicional necesitaría MRC y por qué este mensaje ideal no permite estimar una mejora en BER.
+1. **Siga el primer grupo `10`.** La configuración inicial es QPSK, fuente `101100011101`, canal ideal y SISO. Seleccione las etapas 1–5: observe agrupación, tabla Gray, I/Q original y normalización. La flecha de referencia llega únicamente a evaluación.
+2. **Observe la onda ideal.** Las etapas 7, 10 y 11 muestran pulso RRC, filtro y muestras alineadas; cambie sobremuestreo, roll-off o extensión y aplique. La contribución del símbolo elegido está punteada. La portadora es ilustrativa. El canal ruidoso sigue siendo un cálculo distinto a ritmo de símbolo, rotulado como tal.
+3. **Explique un error real.** Pulse «Ejemplo seleccionado: desvanecimiento». La semilla 79 genera un primer enlace profundo y un error en el primer grupo. Elija MRC y 2 RX, aplique: h₁ y n₁ no cambian, aparece una segunda observación y el primer grupo se recupera. Es un caso elegido para aprender, **no evidencia de mejora general ni parte del Monte Carlo**.
+4. **Explore hipótesis.** Pruebe CSI por pilotos y compare h/ĥ; seleccione Rician o un FIR SISO y observe sus datos. Alamouti es 2 TX×1 RX: vea el compañero, la matriz temporal y los pulsos por antena. Las combinaciones selectivas incompatibles se rechazan, no se simulan mediante un canal plano oculto.
+5. **Contraste con muchos bits.** En Simulación, configure un presupuesto corto para comenzar, el canal y la SNR; luego ejecute las tres modulaciones. En Investigación, elija MRC y 2–4 RX para comparar recursos, o estudie ρ/K. Cancele entre lotes, revise conteos y exporte JSON/CSV/SVG. Solo se interpola una BER objetivo entre puntos positivos con evidencia suficiente.
 
-Use Tab para recorrer controles y Enter o Espacio para activar botones. Puede visitar los bloques en cualquier orden; **Reiniciar recorrido** vuelve al primer grupo sin modificar los parámetros.
+Use Tab y Enter/Espacio para visitar bloques y controles. No se capturan flechas globales dentro de campos. Reproducir requiere una acción explícita, Pausar detiene el temporizador y la preferencia de movimiento reducido usa avance manual. El diseño se apila en pantallas pequeñas; su comportamiento visual real queda pendiente de comprobación.
 
-## Especificación de T1
+## Qué calcula cada modo
 
-Entrada: 1–240 bits manuales, longitud múltiplo de k = log₂ M. Salida: para cada grupo, etiqueta, I/Q original, punto normalizado con la energía equiprobable completa, observación y distancias cuadráticas a todos los candidatos. En un empate se elige el primer índice binario. El detector no recibe la referencia. El evaluador compara todos los bits y símbolos sin relleno. La navegación no regenera datos.
-
-`motor.js` define la traza; `docente.js`, las etapas y técnicas; `grafico.js`, la geometría; `interfaz.js`, la configuración y la navegación. El único modelo numérico es SISO ideal a ritmo de símbolo. Pulso, filtro y muestreo son equivalentes ideales, no señales temporales calculadas. No hay realizaciones aleatorias ni resultados de Monte Carlo.
-
-## Matriz de verificación
-
-| Requisito | Bloque y comprobación | Resultado T1 |
+| Modo | Fuente y propósito | Salida |
 |---|---|---|
-| P01 | Agrupación → demapeo, `motor.test.js` | Recuperación exacta; 6, 4 y 3 símbolos. |
-| P02 | Tabla y normalización, enumeración de puntos y pares | Energía media 1; distancias mínimas 2/√2, 2/√6, 2/√10; vecinos Gray. |
-| P03 | Evaluador, tres alfabetos | BER = SER = 0 en ideal; RRC y EVM residual pendientes (T2). |
-| P04 | AWGN y teoría | Pendiente T2. |
-| P05–P06 | Combinación y Alamouti | Pendientes T3; el mapa no sustituye la prueba. |
-| P07 | Correlación, Rician y ecos | Pendiente T3–T4. |
-| P08 | Reproducción estadística, cancelación, exportación | Pendiente T5. |
-| P09 | Interfaz | Chromium local cargó el primer bloque por `file://`; no se verificaron teclado, móvil ni topologías numéricas. |
-| P10 | Evaluador y mapa | Ceros ideales comprobados; técnicas identificadas como conceptuales. Verificación integrada de curvas pendiente T5. |
+| Didáctico | Hasta 240 bits manuales/PRBS, una realización fija y 18 fichas distintas | Datos numéricos por símbolo, funciones efectivamente utilizadas, visualizaciones y preguntas con respuesta. Navegar no regenera ruido. |
+| Simulación | PRBS31 independiente de la fuente didáctica; tres modulaciones, presupuesto inicial 100×12 000 bits por punto | BER/SER/EVM, conteos, teoría AWGN aplicable, incertidumbre y cancelación. Perfil alto: 100×100 000 bits útiles. |
+| Investigación | Una modulación, condiciones de energía comparables | SISO/MRC 2…L/SC/EGC, comparación ρ o K, ganancias horizontales y marginales solo con objetivos resueltos. |
 
-## Motor numérico A1 (API compartida; interfaz en integración)
+Cambiar un parámetro marca la cadena anterior **OBSOLETA**, borra curvas y deshabilita exportación hasta aplicar/ejecutar. Cambiar de modo o parámetros durante un barrido cancela su ejecución y evita que una respuesta tardía republique resultados viejos.
 
-El apartado T1 anterior describe la interfaz original, **no la capacidad de la API nueva**. `motor-numerico.js` conserva intacto el contrato de `motor.js` y usa sus tablas y detector. En navegador se carga después de `motor.js` mediante un script clásico; publica `Numerico` y funciona por `file://`. En Node: `require('./motor-numerico')`. No instala dependencias.
+JSON guarda semillas por réplica, parámetros efectivos, versión y condiciones; CSV repite metadatos JSON y serie en cada fila para conservar su procedencia. SVG exporta constelación didáctica o curvas estadísticas. En las curvas, los ceros son triángulos en la resolución 1/N, **no valores BER medidos**; el conteo y el límite unilateral independiente 95% (si corresponde) aparecen en tabla. Puntos con menos de 20 errores no se unen ni sirven para estimar ganancias. Los recursos de RX, pilotos y guardas se explican sin atribuir consumo de FPGA no medido.
+
+## Verificación disponible
+
+Ejecute `node --test` y `node --check archivo.js`. En el entorno de A2 se observó Node v24.18.0: **31 pruebas aprobadas, 0 fallidas**, incluyendo pruebas con DOM simulado. Un resumen de otro ejecutor que agrupe por archivo no equivale al conteo de casos individuales. No hay dependencias de prueba externas.
+
+| Requisito | Evidencia actual | Límite pendiente |
+|---|---|---|
+| P01/P02 | Tablas exactas, energía, vecinos Gray y recuperación ideal; regresiones legadas conservadas | Ninguno numérico identificado. |
+| P03 | RRC unitario, retardo total 80 por defecto, EVM residual comprobada; controles y vista accesibles | Onda solo ideal, no canal ruidoso a ritmo de muestra. |
+| P04 | Tres modulaciones contrastadas con teoría AWGN mediante tres semillas de 120 000 bits; momentos del ruido | No es validación externa de laboratorio. |
+| P05/P06 | Álgebra SC/EGC/MRC, borrados y Alamouti; energía y pareja constantes; topologías/control accesibles | Revisión visual pendiente. |
+| P07 | Rayleigh/Rician, ρ=1, K=0, FIR y trayecto unitario probados | Selectivo SISO estático con taps conocidos; no estimación FIR por pilotos. |
+| P08 | Reproducción, workflows de modos, invalidación tardía, cancelación y exportación por pruebas DOM/Node | No se ejecutó el perfil completo pesado de 39 millones/390 millones de bits. |
+| P09 | 18 fichas distintas, rutas de controles y cambios de topología con DOM simulado; HTML semántico y CSS adaptable | **No acreditado visualmente** en escritorio/móvil ni con teclado de navegador real por restricción del entorno. |
+| P10 | Ceros conservados, intervalos separados, huecos de evidencia y técnicas conceptuales sin curvas numéricas | Bibliografía primaria y auditoría final pendientes de A3. |
+
+## Límites deliberados
+
+La onda RRC es una referencia ideal separada del modelo numérico a ritmo de símbolo. El FIR selectivo es SISO estático con CSI perfecta y guardas; no hay Alamouti selectivo ni estimación selectiva por pilotos. La comparación de investigación automatizada se limita a diversidad RX plana; Alamouti/FIR sí se pueden ejecutar en Simulación. Temporal, frecuencial, polarización, RAKE y cooperativa tienen topologías y explicación distintas, pero **solo recorridos conceptuales**. No se dibujan curvas como si estuvieran implementadas.
+
+La cancelación ocurre entre lotes. La coherencia completa debe caber dentro del máximo configurado: de lo contrario se rechaza el barrido con explicación, en lugar de agrandar el lote silenciosamente. El tiempo de cada lote depende del cálculo, especialmente FIR; no se promete latencia fija ni se bloquea deliberadamente para completar una réplica entera.
+
+## Motor numérico compartido
+
+La interfaz didáctica, la simulación y la investigación usan el mismo motor. `motor-numerico.js` conserva intacto el contrato de `motor.js` y usa sus tablas y detector. En navegador se carga después de `motor.js` mediante un script clásico; publica `Numerico` y funciona por `file://`. En Node: `require('./motor-numerico')`. No instala dependencias.
 
 ### Camino rápido para integrar
 
@@ -94,4 +107,4 @@ El resultado contiene `filas`, `replicas`, `bitsProcesados`, `total`, `cancelado
 
 `node --test` incluye pruebas originales P01/P02 más PRBS, RRC, álgebra de diversidad, energía Alamouti, reproducción, preservación RX1, momentos de fading/ruido, BER AWGN, mejora MRC con presupuesto fijo, FIR, LS, relleno, metadatos y cancelación. Las tolerancias de BER usan 7 desviaciones binomiales más 0,001 para dependencia entre bits y aproximación de Q; momentos usan tolerancias explícitas con 10 000 coeficientes/100 000 componentes. Son regresiones reproducibles, no validación externa independiente.
 
-Pendiente de A2/A3: conectar este motor a todos los controles y fichas, pruebas completas de navegador/teclado/móvil, exportación gráfica y bibliografía primaria verificada. No se atribuyen esas pruebas al motor. El recorrido conceptual de técnicas no numéricas permanece sin curvas.
+Pendiente de A3: auditoría integrada independiente, bibliografía primaria verificada y revisión final. La verificación real de navegador/teclado/móvil no pudo ejecutarse por restricción de acceso al protocolo local; no se intentó un servidor u otro navegador para eludirla. Hay exportación SVG local y pruebas con DOM simulado, que no sustituyen una inspección visual. El recorrido conceptual de técnicas no numéricas permanece sin curvas.

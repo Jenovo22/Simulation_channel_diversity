@@ -1,14 +1,88 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HERMES 62861 · Laboratorio de modulación</title><link rel="stylesheet" href="estilo.css">
-<script defer src="motor.js"></script><script defer src="docente.js"></script><script defer src="grafico.js"></script><script defer src="interfaz.js"></script></head>
-<body><header><small>HERMES 62861 · Laboratorio docente no institucional</small><h1>Del grupo de bits a la decisión</h1>
-<p>Recorrido simulable: banda base ideal · Una antena transmisora y una receptora (SISO).</p></header>
-<main><aside><h2>Configurar</h2><form id="form"><label>Modulación <select id="formato"><option>QPSK</option><option>8-QAM</option><option>16-QAM</option></select></label>
-<label>Bits manuales <input id="bits" value="101100011101" maxlength="240" autocomplete="off" required></label><button>Aplicar configuración</button><p id="aviso" role="status"></p></form>
-<label>Símbolo observado <select id="simbolo"></select></label><h2>Mapa conceptual</h2>
-<label>¿Dónde interviene la diversidad? <select id="tecnica"><option value="">Sin diversidad</option></select></label><div id="mapa"></div></aside>
-<article><h2>Cadena de comunicación</h2><p id="identidad"></p><nav id="cadena" aria-label="Bloques de la cadena"></nav>
-<p class="referencia">Fuente ┄ bits de referencia ┄→ Evaluación (no intervienen en la decisión)</p>
-<div id="pasos"><button id="anterior">Anterior</button> <button id="siguiente">Siguiente</button> <button id="reproducir">Reproducir</button> <button id="pausar">Pausar</button> <button id="reiniciar">Reiniciar recorrido</button></div>
-<section aria-labelledby="titulo"><h2 id="titulo"></h2><div id="ficha"></div></section></article></main></body></html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HERMES 62861 · Laboratorio de comunicaciones</title>
+<link rel="stylesheet" href="estilo.css">
+<script defer src="motor.js"></script><script defer src="motor-numerico.js"></script>
+<script defer src="docente.js"></script><script defer src="grafico.js"></script><script defer src="interfaz.js"></script>
+</head>
+<body>
+<a class="saltar" href="#contenido">Saltar al laboratorio</a>
+<header><small>HERMES 62861 · Prototipo docente no institucional</small><h1>Del bit a la evidencia</h1>
+<p>Observe un símbolo, explique una decisión y contraste su hipótesis con muchos bits.</p></header>
+<main id="contenido">
+<aside aria-label="Configuración del experimento">
+<h2>Experimento</h2>
+<label>Modo <select id="modo"><option value="didactico">Didáctico · una realización</option><option value="simulacion">Simulación · tres modulaciones</option><option value="investigacion">Investigación · condiciones comparables</option></select></label>
+<form id="form">
+<label>Modulación <select id="formato"><option>QPSK</option><option>8-QAM</option><option>16-QAM</option></select></label>
+<label>Fuente <select id="fuente"><option value="manual">Bits manuales</option><option value="prbs">PRBS31</option></select></label>
+<label>Bits manuales (máx. 240 didácticos)<input id="bits" value="101100011101" maxlength="240" autocomplete="off" pattern="[01]+"></label>
+<label>Bits PRBS didácticos <input id="longitud" type="number" value="120" min="1" max="240"></label>
+<label>Semilla de realización <input id="semilla" type="number" value="42" min="0" max="4294967295" step="1"></label>
+<label>Canal <select id="canal"><option value="ideal">Ideal</option><option value="awgn">AWGN</option><option value="rayleigh">Rayleigh plano</option><option value="rician">Rician plano</option><option value="multitrayecto">Multitrayecto SISO estático</option></select></label>
+<label>SNR [dB] <input id="snr" type="number" value="10" min="-40" max="100" step="1"></label>
+<label>Eje energético <select id="eje"><option>Es/N0</option><option>Eb/N0</option></select></label>
+<label>Técnica numérica <select id="tecnica"><option>SISO</option><option>SC</option><option>EGC</option><option>MRC</option><option>Alamouti</option></select></label>
+<label>Antenas RX (Alamouti: 1) <input id="ramas" type="number" value="1" min="1" max="4"></label>
+<label>Correlación ρ <input id="rho" type="number" value="0" min="0" max="1" step="0.1"></label>
+<details><summary>Canal, pilotos y ecualización</summary>
+<label>K Rician [dB] <input id="kdb" type="number" value="0" min="-100" max="90"></label>
+<label>Usar K = 0 lineal (límite Rayleigh) <input id="kzero" type="checkbox"></label>
+<label>Coherencia [símbolos] <input id="coherencia" type="number" value="2" min="1" max="1000"></label>
+<label>Conocimiento del canal <select id="csi"><option value="perfecta">CSI perfecta · hipótesis</option><option value="pilotos">Estimación LS por pilotos</option></select></label>
+<label>Pilotos por enlace/bloque <input id="pilotos" type="number" value="8" min="1" max="1024"></label>
+<label>Trayectos: retardo:I:Q; …<input id="taps" value="0:1:0; 1:0.35:0.2"></label>
+<p class="ayuda">Retardos enteros en símbolos (0–16), energía total normalizada. Solo SISO y CSI perfecta.</p>
+<label>Longitud FIR <input id="fir" type="number" value="15" min="1" max="64"></label>
+<label>Retardo de decisión FIR [símbolos] <input id="retardo" type="number" value="1" min="0" max="79"></label>
+</details>
+<details><summary>Onda RRC ideal y sobremuestreo</summary>
+<label>Muestras/símbolo <input id="sps" type="number" value="8" min="2" max="32"></label>
+<label>Roll-off β <input id="beta" type="number" value="0.35" min="0" max="1" step="0.05"></label>
+<label>Extensión [símbolos] <input id="span" type="number" value="10" min="2" max="32"></label>
+<p class="ayuda">La onda se calcula para la referencia ideal; el canal ruidoso se evalúa a ritmo de símbolo. No es una onda ruidosa simulada.</p>
+</details>
+<button type="submit">Aplicar configuración</button>
+<button type="button" id="realizacion">Otra realización</button>
+<button type="button" id="ejemplo">Ejemplo seleccionado: desvanecimiento</button>
+</form>
+<p id="aviso" role="status" aria-live="polite"></p>
+<details><summary>¿Dónde interviene la diversidad?</summary>
+<label>Recorrido conceptual <select id="conceptual"><option value="">Ver técnica numérica actual</option><option value="temporal">Temporal</option><option value="frecuencial">Frecuencial</option><option value="polarizacion">Polarización</option><option value="trayectoria">Trayectoria · RAKE</option><option value="cooperativa">Cooperativa</option></select></label>
+<div id="mapa"></div>
+</details>
+</aside>
+<article>
+<section id="recorrido" aria-labelledby="tituloCadena"><h2 id="tituloCadena">Cadena navegable</h2>
+<p id="identidad"></p><div id="topologia"></div><nav id="cadena" aria-label="18 etapas del enlace"></nav>
+<p class="referencia">Fuente ┄ bits útiles de referencia ┄→ Evaluador solamente. El detector nunca recibe la referencia.</p>
+<label>Símbolo observado <select id="simbolo"></select></label>
+<div class="acciones"><button id="anterior">Anterior</button><button id="siguiente">Siguiente</button><button id="reproducir">Reproducir</button><button id="pausar">Pausar</button><button id="reiniciar">Reiniciar recorrido</button><button id="zoom">Ampliar gráfico</button></div>
+<h2 id="titulo"></h2><div id="ficha"></div>
+<details><summary>Laboratorio de decisión manual (no modifica BER)</summary><p>Pruebe una observación ya compensada y ubique sus fronteras. No se sustituye la salida del canal ni se corrigen los resultados estadísticos.</p>
+<label>Componente I de z <input id="manualI" type="number" value="0.5" step="0.1"></label><label>Componente Q de z <input id="manualQ" type="number" value="-0.5" step="0.1"></label><button id="decidirManual">Decidir esta muestra</button><div id="decisionManual"></div></details>
+</section>
+<section id="estadistico" hidden aria-labelledby="tituloEstadistico"><h2 id="tituloEstadistico">Contrastar con muchos bits</h2>
+<p>La realización didáctica seleccionada no entra al Monte Carlo. Cada réplica usa PRBS31 y streams propios de ruido/canal; la primera rama es comparable entre técnicas.</p>
+<div class="rejilla">
+<label>SNR inicial [dB] <input id="inicioSNR" type="number" value="10" min="-40" max="100"></label>
+<label>SNR final [dB] <input id="finSNR" type="number" value="22" min="-40" max="100"></label>
+<label>Paso [dB] <input id="pasoSNR" type="number" value="1" min="0.1" max="20" step="0.1"></label>
+<label>Réplicas por punto <input id="iteraciones" type="number" value="100" min="1" max="10000"></label>
+<label>Bits útiles/réplica <input id="presupuesto" type="number" value="12000" min="12" max="10000000"></label>
+<label>Máximo bits/lote <input id="lote" type="number" value="12000" min="12" max="100000"></label>
+<label>Comparación de investigación <select id="comparacion"><option value="recursos">SISO, MRC 2…L, SC y EGC</option><option value="correlacion">ρ = 0, 0.5 y 1 (Rayleigh)</option><option value="rician">K = 0, 1 y 10 lineal (Rician)</option></select></label>
+<label>BER objetivo <input id="objetivoBER" type="number" value="0.01" min="0.000000001" max="0.5" step="any"></label>
+</div>
+<div class="acciones"><button id="altaPrecision">Perfil 100 × 100 000 bits</button><button id="ejecutar">Ejecutar barrido</button><button id="cancelar" disabled>Cancelar</button></div>
+<p id="pronostico"></p><progress id="progreso" value="0" max="1" aria-label="Progreso del barrido"></progress><p id="estadoBarrido" role="status" aria-live="polite">Sin resultados.</p>
+<div id="curvas"></div><div id="resultados" class="tablaDesplazable"></div><div id="ganancias"></div>
+</section>
+<section aria-labelledby="tituloExportar"><h2 id="tituloExportar">Guardar evidencia</h2><p>JSON contiene configuración, semilla, versión y conteos. CSV incluye metadatos reproducibles y tabla. SVG conserva la gráfica, sin simular consumo de FPGA.</p>
+<div class="acciones"><button id="exportarJSON">Exportar JSON</button><button id="exportarCSV">Exportar CSV</button><button id="exportarSVG">Exportar gráfico SVG</button></div></section>
+</article>
+</main>
+<footer>Prototipo educativo. Comparar a energía total TX fija no equivale a comparar costo de hardware. <a href="README.md">Convenciones, pruebas y límites</a>.</footer>
+</body></html>

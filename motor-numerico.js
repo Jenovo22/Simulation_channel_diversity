@@ -344,7 +344,8 @@ const Numerico = ((M) => {
         // Lotes alineados a coherencia para no cambiar el canal en mitad de un bloque.
         const coherencia=opciones.tecnica==='Alamouti'?Math.max(2,opciones.coherencia||2):(opciones.coherencia||1);
         const bloque=unidad*coherencia;
-        const lote=Math.max(bloque,Math.floor(loteBits/bloque)*bloque);
+        if(bloque>loteBits) throw Error('La coherencia completa excede el máximo de bits/lote: reduzca coherencia o aumente el lote conscientemente.');
+        const lote=Math.floor(loteBits/bloque)*bloque;
         while(hechos<cantidadBits) {
           if(control?.aborted) {cancelado=true;if(hechos){replica.completa=false;replicas.push(replica);}return salida();}
           const n=Math.min(lote,cantidadBits-hechos);
