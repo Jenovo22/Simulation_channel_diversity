@@ -35,3 +35,9 @@ Rollback: revert the styling work-unit and its design test/documentation only, p
 - Rollback boundary: revert this work unit's stylesheet, style tests and tracking document; numerical engine and application scripts remain untouched.
 - Work-unit commit: prepared with this document and its tests; exact identity to be recorded by parent after commit (self-referential commit hash cannot be embedded in the same commit).
 - Next step: parent structural spot check, memory mirror synchronization and native risk assessment; no merge, push or review was run by the writer.
+
+## Parent verification
+- Work-unit commit: `92a2990` (`style(ui): adopt restrained accessible glass surfaces`), 317 authored changed lines.
+- Parent reran `node --test estilo.test.js`: 4 passed, 0 failed; structural stylesheet/test/document readback completed.
+- Native assessment against `644a0a5`: medium risk, `review_due: false`, `review_due_reason: under_budget`. No review approval is claimed; global mode remains enabled and this range stays pending for future slice assessment.
+- The local delivery contains styling and its source safeguards only; real-browser proof remains pending. No remote operation or dependency installation.
