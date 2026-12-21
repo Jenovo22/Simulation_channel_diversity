@@ -27,15 +27,17 @@ Documento canónico: `odd/tasks/hermes.md`; la copia histórica `odd/hermes/task
 
 - [x] A1: motor compartido reproducible: PRBS31, RRC/filtro adaptado, AWGN, fading, diversidad RX/Alamouti, multitrayecto/ecualización, métricas y simulación estadística; pruebas deterministas.
 - [x] A2: integrar cadena pedagógica, topologías correctas, visualizaciones específicas, controles de canal/diversidad y modos didáctico/estadístico/investigación con exportación.
-- [ ] A3: verificación integrada, matriz de auditoría, documentación y revisión nativa; integrar commits verificados en main local.
+- [x] A3: correcciones, verificación numérica integrada, matriz y documentación; A2+A3 integradas en main local. Revisión nativa final omitida por el usuario, no aprobada.
+- [ ] V1 / P09: comprobar visualización, teclado y móvil en navegador real cuando la política lo permita; sin workaround.
+- [ ] V2: ejecutar los perfiles estadísticos pesados completos antes de acreditar ese presupuesto.
 
 Ruta por tarea: delegada (A1/A2: varios archivos y lógica nueva; A3: ejecución y verificación independiente).
 Estimación: 2150–3350 líneas; 400 líneas es una guía, no un motivo para comprimir código u omitir pruebas.
 Entrega: integración local en main solicitada por el usuario; no se crean PR ni se realizan operaciones remotas.
 Aceptación: una sola fuente de cálculo, semilla reproducible, técnicas conceptuales identificadas, no inventar resultados BER ni evidencias visuales.
 Comprobaciones: `node --test`, comprobaciones de sintaxis, humo de interfaz cuando el entorno lo permita. Registrar cada fallo y limitación.
-RDD: activado globalmente; A1 revisada/aprobada con acknowledgement exacto consumido. Base revisada e integrada en main local: `23c5fd15569acac1dcc799af79e57385a81f6f0c`. A2+A3 pendientes de revisión configurada como candidato combinado frente a esa base.
-Próximo paso: el orquestador revisa el candidato combinado A2+A3 y decide la integración local conforme al resultado; P09 real conserva su limitación.
+RDD: activado globalmente; A1 revisada/aprobada con acknowledgement exacto consumido. Base revisada e integrada en main local: `23c5fd15569acac1dcc799af79e57385a81f6f0c`. El usuario pidió «Salta la revisión e integralo en el main»: revisión nativa final A2+A3 OMITIDA POR EL USUARIO, no aprobada. El orquestador ejecutó una sola vez el declive nativo y verificó declined_this_candidate para el objetivo exacto; futuras revisiones globales no cambiaron. Main local integrado hasta `91f15e8ade9e098df8458bddd844af6ce6abb25c`.
+Próximo paso: el orquestador integra este cierre documental pasivo; V1/P09, V2 y la aceptación total permanecen abiertos. No hay push autorizado/realizado en este cierre.
 
 ## Evidencia A1
 
@@ -48,7 +50,7 @@ Próximo paso: el orquestador revisa el candidato combinado A2+A3 y decide la in
 - Reversión: retirar `motor-numerico.js` y `motor-numerico.test.js`, sección Motor numérico A1 de README y esta evidencia; el motor ideal y toda T1 permanecen intactos.
 - Commit A1: `23c5fd15569acac1dcc799af79e57385a81f6f0c`, `feat(engine): add reproducible communication simulation core`. El orquestador confirmó revisión aprobada, acknowledgement exacto consumido y fast-forward de main local a este commit; luego volvió a fix/hermes-audit. Sin operaciones remotas.
 
-## Evidencia A2
+## Evidencia A2 — instantánea histórica antes del cierre A3
 
 - Ruta delegada: interfaz/configuración/docencia/gráficos con lógica nueva en varios archivos. A2 implementa la superficie completa del motor soportado; no declara completa la auditoría integrada.
 - TDD estricto: RED inicial observó 5 fallos del nuevo harness/UI y del límite de lote. Regresiones posteriores fallaron por publicación tardía al cambiar de modo, pérdida de la marca de caso seleccionado y falta de indicación visible de obsolescencia; cada una se corrigió antes del GREEN.
@@ -58,9 +60,9 @@ Próximo paso: el orquestador revisa el candidato combinado A2+A3 y decide la in
 - Humo de ejecución: arranque de los scripts reales y eventos en DOM simulado; 18 etapas, Alamouti, LS, FIR, comparación y exportaciones. **Navegador real no disponible:** el intento del orquestador fue bloqueado por política de file://; no se usó servidor/headless/CDP ni otra superficie para eludirlo. Teclado/visual móvil reales quedan sin verificar.
 - Pendientes exactos de A3/T5: bibliografía primaria verificada y auditoría independiente final; limitación explícita de P09 real (no cerrar como aprobada), comprobación de entrega/candidato y registro del commit. Los perfiles pesados completos no se ejecutaron. Onda ruidosa sobremuestreada, diversidad selectiva y estimación selectiva siguen fuera del modelo numérico declarado.
 - Reversión: revertir esta unidad A2 restaura index.html, estilo.css, interfaz.js, docente.js, grafico.js y README, retira interfaz.test.js y el guard de tamaño de lote en motor-numerico.js; conserva íntegra A1. Reconciliar estas casillas al revertir.
-- Commit A2: `11bf1abd44c5d50c3c7616cd82d30951886158f2`, `feat(lab): connect pedagogical and statistical workflows`. No se atribuye revisión nativa ni integración main a esta unidad; ambos siguen pendientes del candidato combinado A2+A3.
+- Commit A2: `11bf1abd44c5d50c3c7616cd82d30951886158f2`, `feat(lab): connect pedagogical and statistical workflows`. En esa instantánea la revisión/integración estaba pendiente; estado vigente: integrada con A3 en main local a `91f15e8ade9e098df8458bddd844af6ce6abb25c`, con revisión nativa final omitida por el usuario.
 
-## Evidencia A3 — corrección y documentación final, revisión/integración pendientes
+## Evidencia A3 — corrección, documentación e integración local
 
 - Ruta: delegada como escritor acotado para dos hallazgos del verificador independiente y documentación. No se ejecuta revisión nativa ni merge desde este escritor.
 - Evidencia independiente informada sobre A2: 31 casos individuales pasan (12 UI + 12 numéricos + 7 legados; el ejecutor global puede resumir tres archivos), 63 combinaciones numéricas soportadas finitas/con recuperación sin ruido, 15 comparaciones de lotificación coincidentes y 30 casos Alamouti exactos. Estos ensayos no acreditan navegador real ni streaming arbitrario.
@@ -68,6 +70,13 @@ Próximo paso: el orquestador revisa el candidato combinado A2+A3 y decide la in
 - Correcciones: validación común independiente de bits/onda didácticos para barridos, exportación asociada a su semilla actual, conservación de la traza didáctica obsoleta sin rerolls y ecuación y[t]=h₁X[t,1]+h₂X[t,2]+n[t] con sustituciones numéricas para ambos tiempos. Detector y LS siguen usando únicamente sus entradas previstas, no bits verdaderos.
 - GREEN A3 observado con Node v24.18.0: `node --test` aprobó 33 casos, 0 fallos. Ejecución directa: `node interfaz.test.js` 14/14, `node motor-numerico.test.js` 12/12 y `node motor.test.js` 7/7. `node --check` para todos los archivos JS y `git diff --check`: sin errores.
 - Documentación: fuentes primarias y conceptos mapeados en README, con apertura incompleta del PDF original Alamouti declarada. El umbral de 30 réplicas no se presenta como garantía de normalidad. API crearEstado conserva RNG/PRBS, no fading parcial ni memoria FIR; no se promete streaming arbitrario. La copia histórica de tareas ahora apunta al documento canónico; se preservó aquí toda evidencia histórica T1.
-- Pendiente real: P09 de navegador/teclado/móvil bloqueado por política sin workaround; perfiles estadísticos pesados no ejecutados; revisión configurada y posterior integración local main a cargo del orquestador. La implementación numérica/UI está completa dentro del modelo declarado, pero A3/T5 no se cierran como aceptación total sin esa evidencia/decisión.
+- Pendiente real: V1/P09 de navegador/teclado/móvil bloqueado por política sin workaround y V2 de perfiles pesados no ejecutados. Implementación e integración A3 completas dentro del modelo declarado; T5/aceptación total siguen abiertas por esas comprobaciones, no por una revisión que el usuario decidió omitir.
 - Reversión acotada: revertir esta unidad restaura la validación/ficha previas de interfaz.js/docente.js y retira las dos regresiones nuevas; restaura README y ambos documentos de tareas. No revierte motor, A1 ni toda la UI A2.
-- Commit A3: pendiente de su identidad final; el orquestador la registrará junto al resultado de revisión/integración.
+- Commit A3: `91f15e8ade9e098df8458bddd844af6ce6abb25c`, `fix(lab): isolate statistical inputs and document verification`; integrado por fast-forward en main local, incluyendo A2 `11bf1abd44c5d50c3c7616cd82d30951886158f2`. Revisión nativa final OMITIDA POR EL USUARIO; no se atribuye aprobación.
+
+## Cierre documental pasivo
+
+- El orquestador confirmó verificación independiente final: 33 casos individuales aprobados, 0 fallos (14 UI + 12 numéricos + 7 legados); sintaxis de todos los JS y diff correctos. Evidencia funcional previa, no una nueva prueba semántica de este cambio documental.
+- Solo README y este documento cambian: lectura estructural y `git diff --check`; sin código ejecutable, nueva revisión nativa ni pruebas funcionales artificiales.
+- Reversión: revertir únicamente este cierre restaura ambos documentos a su instantánea anterior; no revierte implementación ni integración del código.
+- No se realizó push ni operación remota. El orquestador realiza el fast-forward final de esta documentación; V1/V2 siguen pendientes y los límites científicos no cambian.
