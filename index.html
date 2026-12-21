@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HERMES 62861 · Laboratorio de modulación</title><link rel="stylesheet" href="estilo.css">
+<script defer src="motor.js"></script><script defer src="docente.js"></script><script defer src="grafico.js"></script><script defer src="interfaz.js"></script></head>
+<body><header><small>HERMES 62861 · Laboratorio docente no institucional</small><h1>Del grupo de bits a la decisión</h1>
+<p>Recorrido simulable: banda base ideal · Una antena transmisora y una receptora (SISO).</p></header>
+<main><aside><h2>Configurar</h2><form id="form"><label>Modulación <select id="formato"><option>QPSK</option><option>8-QAM</option><option>16-QAM</option></select></label>
+<label>Bits manuales <input id="bits" value="101100011101" maxlength="240" autocomplete="off" required></label><button>Aplicar configuración</button><p id="aviso" role="status"></p></form>
+<label>Símbolo observado <select id="simbolo"></select></label><h2>Mapa conceptual</h2>
+<label>¿Dónde interviene la diversidad? <select id="tecnica"><option value="">Sin diversidad</option></select></label><div id="mapa"></div></aside>
+<article><h2>Cadena de comunicación</h2><p id="identidad"></p><nav id="cadena" aria-label="Bloques de la cadena"></nav>
+<p class="referencia">Fuente ┄ bits de referencia ┄→ Evaluación (no intervienen en la decisión)</p>
+<div id="pasos"><button id="anterior">Anterior</button> <button id="siguiente">Siguiente</button> <button id="reproducir">Reproducir</button> <button id="pausar">Pausar</button> <button id="reiniciar">Reiniciar recorrido</button></div>
+<section aria-labelledby="titulo"><h2 id="titulo"></h2><div id="ficha"></div></section></article></main></body></html>
