@@ -67,7 +67,7 @@ El simulador actual modela canales convencionales en banda base, pero no ofrece 
 - **Prueba/aceptación:** RED observado antes de implementación: `node medio-acuatico.test.js` falló al no existir `./medio-acuatico`; `node interfaz-acuatica.test.js` falló en sus 4 tests por módulo ausente. GREEN: `medio-acuatico.test.js` 5/5, `interfaz-acuatica.test.js` 5/5, `motor.test.js` 7/7, `motor-numerico.test.js` 12/12, `interfaz.test.js` 14/14, `estilo.test.js` 4/4, `node --test` 47/47 (37 existentes + 10 nuevas). `node --check` para los tres JS cambiados y `git diff --check`/`git diff --cached --check` pasaron. La suite usa DOM simulado; navegador real/visual: N/A, no verificado.
 - **Rollback:** revertir este commit de P1-02; retira selector y estado acústico/UI de configuración y tests nuevos, conservando los commits anteriores y los archivos personales sin seguimiento.
 - **Forecast:** 250–400 líneas (estimado original; no es límite).
-- **Evidencia/commit:** commit convencional `feat(acoustics): add medium configuration and presets`; hash a registrar tras confirmar el commit. RDD pertenece al padre.
+- **Evidencia/commit:** `8dae097f5be7353cb03c2fbcb361cf801b0012db` — `feat(acoustics): add medium configuration and presets`; 428 adiciones + 16 eliminaciones = 444 líneas de autoría, unidad coherente sin recorte de pruebas. Total de las dos unidades: 649 líneas. RDD pertenece al padre.
 
 ### P1-03 — Modelos puros de velocidad y absorción
 - **Ruta/evidencia:** escritor delegado; fórmulas, límites, selección de modelos, tests y exposición UI requieren varios archivos y análisis numérico.
@@ -114,9 +114,9 @@ Cada unidad deberá cerrar con un commit convencional en esta rama con pruebas y
 
 - Base inicial: `a898e56`.
 - Estado inicial auditado previo: 37 pruebas individuales aprobadas según contexto suministrado; no repetidas al crear este documento.
-- Estado actual: P1-01 documentalmente completada; P1-02..P1-05 pendientes.
+- Estado actual: P1-01 y P1-02 completadas; P1-03..P1-05 pendientes. El padre repitió `node interfaz-acuatica.test.js`: 5/5 aprobadas, sin fallos.
 - Checks de P1-01: `git diff --check` — pasó; comparación estructural original/base → documento — pasó (146 líneas originales retenidas en orden, secciones 1–8 y criterios P01–P10 presentes).
 - Mirrors Engram: el padre informa que el espejo `odd/aquatic-p1/tasks` fue escrito y leído; reconciliado con este archivo al iniciar P1-01. Sincronización de los cambios finales de esta ficha queda pendiente del padre.
 - Evaluación nativa P1-01: `gentle-ai.review-assessment/v1`, riesgo medium, 205 líneas, `review_due=false`, `under_budget`. Base pendiente para la siguiente unidad: `a898e5691e09b83009397138228ce6d54b697610`; no hay aprobación nativa atribuida. Archivos personales no rastreados excluidos explícitamente con inventario comprobado.
 - Histórico independiente: la entrega glass anterior quedó bajo presupuesto desde `644a0a5`; no se convierte aquí en revisión aprobada.
-- Próximo paso: P1-02, configuración/presets; el padre leyó y espejó el estado antes de habilitar al escritor.
+- Próximo paso: evaluación nativa del slice P1-01/P1-02 desde `a898e56`, con archivos personales excluidos; resolver su continuación antes de P1-03. No hay aprobación nativa atribuida. El padre sincroniza la ficha completa con su espejo.
