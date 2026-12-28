@@ -126,3 +126,21 @@ test('la lectura UI de agua dulce identifica αW aproximada y no usa pH como abs
   assert.match(els.avisosModeloAcustico.textContent, /pH no interviene.*no es un modelo completo.*río/i);
   assert.match(els.absorcionResultado.textContent, /αB=0\.00000, αMg=0\.00000/);
 });
+
+test('profundidad representativa fuera de dominio rechaza aplicación sin reemplazar resultados previos', () => {
+  const {els, app} = cargar();
+  els.medio.value = 'acustico'; els.medio.dispatch('change');
+  els.aplicarAcustico.click();
+  const appliedBefore = structuredClone(app.medioAcuatico.acustico.aplicada);
+  const soundBefore = els.velocidadSonidoResultado.textContent;
+  const absorptionBefore = els.absorcionResultado.textContent;
+  els.acusticaH.value = '10000'; els.acusticaH.dispatch('input');
+  els.acusticaZtx.value = '5000'; els.acusticaZtx.dispatch('input');
+  els.acusticaZrx.value = '6000'; els.acusticaZrx.dispatch('input');
+  assert.equal(els.aplicarAcustico.click(), false);
+  assert.equal(JSON.stringify(app.medioAcuatico.acustico.aplicada), JSON.stringify(appliedBefore));
+  assert.equal(els.velocidadSonidoResultado.textContent, soundBefore);
+  assert.equal(els.absorcionResultado.textContent, absorptionBefore);
+  assert.equal(app.medioAcuatico.acustico.borrador.valores.H, 10000);
+  assert.match(els.avisoAcustico.textContent, /z_representativa/i);
+});

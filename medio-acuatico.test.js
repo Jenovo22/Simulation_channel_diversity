@@ -67,3 +67,9 @@ test('validador respeta límites acústicos y profundidad estrictamente interior
   assert.ok(Medio.validarValores({ ...base, S: 35, pH: 7 }).includes('pH'));
   assert.ok(Medio.validarValores({ ...base, T: NaN }).includes('T'));
 });
+
+test('validación rechaza profundidad Coppens representativa fuera de dominio sin límite silencioso por H', () => {
+  const base = Medio.PRESETS.rio.valores;
+  assert.ok(Medio.validarValores({ ...base, H: 10000, zTX: 5000, zRX: 6000 }).includes('z_representativa'));
+  assert.deepEqual(Medio.validarValores({ ...base, H: 5000, zTX: 3500, zRX: 4500 }), []);
+});

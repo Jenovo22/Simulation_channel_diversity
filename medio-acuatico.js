@@ -78,6 +78,10 @@ const MedioAcuatico = (() => {
     };
     finito('T',0,35); finito('S',0,45); finito('H',0,null,true); finito('R',0,null,true);
     finito('zTX',0,v.H,true,true); finito('zRX',0,v.H,true,true); finito('pH',0,14); finito('f_kHz',0.1,1000);
+    if(Number.isFinite(v.zTX)&&Number.isFinite(v.zRX)){
+      const zRepresentativa=(v.zTX+v.zRX)/2;
+      if(!Number.isFinite(zRepresentativa)||zRepresentativa<0||zRepresentativa>4000)errores.push('z_representativa');
+    }
     if(Number.isFinite(v.S)&&v.S>=5&&Number.isFinite(v.pH)&&(v.pH<7.7||v.pH>8.3)&&!errores.includes('pH'))errores.push('pH');
     if(!['Rocoso','Lodoso','Arenoso','Gravoso','Sin especificar'].includes(v.fondo))errores.push('fondo');
     return [...new Set(errores)];
