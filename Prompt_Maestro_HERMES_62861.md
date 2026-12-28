@@ -1,7 +1,7 @@
 # Prompt maestro para el agente de desarrollo
 ## HERMES 62861 · Laboratorio interactivo de modulación y diversidad
 
-Actúa como desarrollador de software científico, ingeniero de comunicaciones y docente de pregrado. Construye y prueba un simulador web funcional en español para estudiantes de Ingeniería Electrónica de la Universidad Nacional de Colombia, Sede Manizales. Trabaja desde el resultado de aprendizaje hacia la implementación. Entrega la aplicación ejecutable, además de su documentación y pruebas.
+Actúa como desarrollador de software científico, ingeniero de comunicaciones y docente de pregrado. Evoluciona el simulador web en español para estudiantes de Ingeniería Electrónica de la Universidad Nacional de Colombia, Sede Manizales. Trabaja desde el resultado de aprendizaje hacia la implementación. Entrega cambios ejecutables, documentación y pruebas **solo para la etapa que el usuario haya autorizado**. Esta guía es principal para el producto; `Especificacion_Maestra_HERMES_62861_Canal_Acuatico.md` la complementa con el detalle físico acuático y no la reemplaza.
 
 ## 1. Experiencia que debe lograr el estudiante
 
@@ -13,9 +13,9 @@ Al terminar el recorrido pregunta al estudiante qué cambió al añadir una ante
 
 ## 2. Tecnología y desarrollo por especificaciones
 
-- Usa HTML semántico, CSS y JavaScript modular en el navegador. La primera versión debe funcionar sin Python, backend, instalación de paquetes ni compilación. Si los módulos requieren HTTP local, documenta cómo servir los archivos estáticos. Mantén las dependencias necesarias disponibles localmente.
+- Usa HTML semántico, CSS y JavaScript modular en el navegador. Conserva la arquitectura de scripts clásicos y el funcionamiento existente por `file://`; no agregues dependencias obligatorias, backend, instalación de paquetes ni compilación. Si una ampliación futura requiere HTTP local, justifícala y documenta cómo servir los archivos estáticos antes de implementarla.
 - Reserva Python para una decisión posterior, solo si se justifica una validación numérica independiente o una necesidad computacional concreta. No lo incorpores como dependencia actual.
-- Inspecciona el proyecto existente y conserva el trabajo útil. Escribe una especificación breve y una matriz que relacione requisito, bloque, prueba y resultado. Continúa con la implementación sin detenerte en el plan.
+- Inspecciona el proyecto existente y conserva el trabajo útil. Mantén una especificación por etapa y una matriz requisito → bloque/estado → prueba → resultado. La autorización de una etapa habilita solo su alcance declarado: el plan no concede permiso para implementar etapas posteriores. Resuelve las contradicciones entre esta guía y especificaciones complementarias antes de escribir; conserva las especificaciones complementarias como referencia, no las edites salvo autorización explícita.
 - Separa el motor matemático, la configuración, las trazas de símbolos, el contenido docente, los gráficos y las pruebas. Usa el mismo motor para los tres modos. Ejecuta barridos pesados en un Web Worker o por lotes cancelables. Evita almacenar millones de muestras para dibujar una constelación.
 - Una ejecución debe quedar identificada por parámetros, semilla y versión del motor. Cambiar de bloque, abrir una ecuación o navegar hacia atrás conserva la realización aleatoria. Cambiar un parámetro invalida resultados obsoletos. Incluye una acción explícita para generar otra realización.
 
@@ -130,7 +130,7 @@ Para combinaciones todavía incompatibles, como Alamouti clásico y un canal sel
 
 ## 8. Orden de entrega y pruebas
 
-Primero entrega un recorrido completo sin ruido con los tres mapeos. Después incorpora onda y AWGN, luego Rayleigh y diversidad espacial, y finalmente Rician, multitrayecto SISO y comparación de investigación. Completa todas estas etapas en el alcance actual. Las diversidades temporal, frecuencial, de polarización, de trayectoria y cooperativa requieren recorridos conceptuales desde el inicio. Su simulación numérica queda para una ampliación posterior.
+El orden de abajo es una hoja de ruta acumulativa, no autorización automática para completar todas las etapas. Conserva como contrato del simulador convencional el recorrido sin ruido con los tres mapeos; luego onda/RRC y AWGN, Rayleigh y diversidad espacial, Rician, multitrayecto SISO y comparación de investigación. Las diversidades temporal, frecuencial, de polarización, de trayectoria y cooperativa requieren recorridos conceptuales desde el inicio; su simulación numérica queda para ampliación posterior. Implementa únicamente el alcance de la etapa autorizada y registra explícitamente qué sigue pendiente.
 
 Prueba y registra al menos lo siguiente:
 
@@ -148,3 +148,87 @@ Prueba y registra al menos lo siguiente:
 | P10 | Ningún cero se reemplaza por una BER ficticia. Ninguna técnica conceptual presenta resultados numéricos como si estuviera implementada. |
 
 Entrega código fuente organizado, instrucciones de ejecución, guía de cinco minutos para el estudiante, pruebas reproducibles, matriz de verificación y limitaciones pendientes. Informa qué ejecutaste realmente y qué quedó sin comprobar. El criterio final de éxito es que el estudiante pueda explicar el recorrido de un símbolo, identificar dónde se introduce y aprovecha cada diversidad y defender con datos por qué cambia la tasa de errores.
+
+## 9. Autoridad, fases y jerarquía de especificaciones
+
+Esta guía conserva los requisitos del simulador convencional de las secciones 1–8 y rige el producto completo. La especificación acuática complementaria conserva sus ecuaciones, tablas y referencias detalladas. Ante una contradicción, no se descarta el requisito silenciosamente: prevalece el contrato de fase autorizado y se documenta la resolución. La instrucción heredada de «continuar con la implementación sin detenerse en el plan» queda acotada por esta sección: se puede continuar dentro de la etapa autorizada, pero no saltar sus límites.
+
+| Fase | Resultado previsto | Estado de autorización |
+|---|---|---|
+| P0 | Auditoría del checkout, contratos existentes, línea base y preparación de integración. | Preparación; no amplía alcance de implementación. |
+| P1 | Selector y configuración acústica, presets editables/procedencia, geometría TX/RX accesible, Coppens, Ainslie–McColm/αW y gráficas calculadas. | **Única fase acuática autorizada en el trabajo actual.** No incluye canal acústico ni óptico. |
+| P2 | Canal acústico determinista por rutas, reflexiones y retardo fraccionario. | Futuro; requiere autorización propia. |
+| P3 | Fading, Doppler, ruido, sincronización, ecualización, estadísticas y diversidad acústica compatibles. | Futuro; requiere autorización propia y contratos/criterios previos. |
+| P4 | Enlace óptico independiente OOK IM/DD y Beer–Lambert. | Futuro; requiere autorización propia. |
+| P5 | Integración de diversidad, barridos y evaluación de beneficio/costo para el medio compatible. | Futuro; requiere autorización propia. |
+| P6 | Importación y contraste externo/experimental, calibración y documentación global. | Futuro; requiere autorización propia y datos/fuentes autorizados. |
+
+La hoja de ruta no valida capacidades futuras. La implementación de cada etapa informa sus límites, pruebas observadas y verificaciones no disponibles; una matriz o un selector no demuestra que una técnica esté implementada. Los umbrales científicos y tolerancias se fijan antes de ejecutar la prueba, con referencia y razón documentadas; nunca se acomodan después del resultado.
+
+## 10. Contrato de P1: configuración y modelos acústicos
+
+### 10.1 Separación y preservación
+
+- El modo convencional existente se conserva íntegro: ideal, AWGN, Rayleigh, Rician y multitrayectoria FIR a ritmo de símbolo, sus tres modulaciones, modos Didáctico/Simulación/Investigación, diagramas, trazas, estadísticas, exportaciones y pruebas. Al cambiar de medio no se pierde ni se sobrescribe su configuración.
+- P1 añade una configuración acuática propia. Los presets Río, Lago, Mar costero, Océano profundo y Estuario son **sintéticos**, editables y con procedencia visible. La edición marca el preset como modificado/personalizado; restablecer requiere acción explícita. No derivar turbidez, fading, corriente, velocidad relativa ni correlación desde salinidad u otras variables no relacionadas por un modelo implementado.
+- Mantén motores conceptualmente separados: Coppens/absorción acústica escalar en P1; el motor convencional I/Q y su FIR normalizado no son el canal físico acústico; una futura propagación acústica a ritmo de muestra tendrá su propio contrato. Una futura rama óptica de intensidad/OOK IM/DD tampoco reutiliza el detector complejo QAM.
+- No normalices pérdidas físicas para ocultarlas. En futuras rutas, una pérdida por absorción `α [dB/km] · d [km]` corresponde a pérdida de amplitud `10^(−αd/20)` y potencia `10^(−αd/10)`; P1 solo calcula/muestra `α`, no simula esa ruta ni interpreta BER.
+
+### 10.2 Geometría, unidades y profundidad
+
+- Superficie `z=0`; profundidad positiva hacia abajo. `H>0`, `R>0` y `0<zTX,zRX<H` para ubicar sensores dentro del volumen acuático. Los controles numéricos y geométricos representan exactamente el mismo estado y se sincronizan en ambas direcciones; teclado, foco visible y límites accesibles son requisitos de interfaz.
+- P1 permite editar `H`, `R`, `zTX` y `zRX`; no dibuja ni calcula trayectorias/reflexiones. Una configuración incompatible (por ejemplo, reducir `H` por debajo de una posición) se rechaza con explicación o requiere confirmación explícita; no se corrigen valores silenciosamente.
+- Para la velocidad de sonido homogénea de P1, usar `z=(zTX+zRX)/2` como profundidad local representativa. Es una aproximación de ingeniería explícita para una propiedad evaluada entre extremos, **no** una profundidad de trayectoria ni un perfil `c(z)` propagado. `H` es el límite geométrico y no sustituye `z`. La futura refracción con `c(z)` requiere otro modelo.
+- `T` se expresa en °C, `S` en ppt y profundidad en m en la interfaz/contrato. Las conversiones de unidades ocurren en un límite identificado, no de forma distinta dentro de cada ecuación.
+
+### 10.3 Coppens: rapidez de sonido
+
+Aplicar el modelo de Coppens de la especificación complementaria, con `t=T/10`, `D=z/1000` en km y salida `c` en m/s:
+
+```text
+c0 = 1449.05 + 45.7t − 5.21t² + 0.23t³
+     + (1.333 − 0.126t + 0.009t²)(S − 35)
+c  = c0 + (16.23 + 0.253t)D + (0.213 − 0.1t)D²
+     + [0.016 + 0.0002(S − 35)](S − 35)tD
+```
+
+Dominio documentado y no extrapolado: `0≤T≤35 °C`, `0≤S≤45 ppt`, `0≤z≤4000 m`; validar tipo, finitud y límites. P1 grafica `c(T)`, `c(S)` o `c(z)` variando el eje seleccionado y manteniendo visibles/fijos los demás valores. Cada curva usa la misma configuración aplicada que sus ecuaciones y muestra unidades/configuración.
+
+Casos de regresión documental preregistrados de la especificación: `T=20 °C,z=5 m,S=0 ppt → 1482.43553 m/s`; `S=35 ppt → 1521.53368 m/s`. La tolerancia `0.01 m/s` verifica redondeo/regresión de la fórmula y **no** es una declaración de exactitud física. Cualquier diferencia de evaluación IEEE-754 se debe justificar antes de cambiarla.
+
+### 10.4 Ainslie–McColm y aproximación viscosa de agua pura
+
+En el dominio marino común con Coppens usar `f` en kHz, `D=z/1000` km, `T` °C, `S` ppt y `pH` adimensional:
+
+```text
+f1 = 0.78 sqrt(S/35) exp(T/26)       f2 = 42 exp(T/17)
+αB  = 0.106 f1 f²/(f1²+f²) exp((pH−8)/0.56)
+αMg = 0.52(1+T/43)(S/35) f2 f²/(f2²+f²) exp(−D/6)
+αW  = 0.00049 f² exp[−(T/27 + D/17)]
+α   = αB + αMg + αW                  [dB/km]
+```
+
+Las comparaciones NPL citadas describen aproximación a François–Garrison alrededor de las condiciones evaluadas en sus rangos, **no** una garantía uniforme de exactitud. Dominio de comparación referido por NPL: `0.1≤f≤1000 kHz`, `−6≤T≤35 °C`, `5≤S≤50 ppt`, `7.7≤pH≤8.3`, `0≤D≤7 km`; para combinar con Coppens en el modo acústico salino de P1 se restringe explícitamente a la intersección `0.1≤f≤1000 kHz`, `0≤T≤35 °C`, `5≤S≤45 ppt`, `7.7≤pH≤8.3`, `0≤z≤4000 m`. No extrapolar fuera de ella ni describir la intersección como validación de todas las combinaciones.
+
+Para `0≤S<5 ppt` usar **solo si el usuario/estado lo muestra explícitamente** la aproximación viscosa de agua pura `αW`; advertir que omite contribuciones de composición natural y no es un modelo completo/calibrado de río. Mostrar el modelo seleccionado para que la transición en `S=5 ppt` no quede oculta. En el modo marino conservar/calcular las componentes `αB`, `αMg`, `αW` y total; en la aproximación de agua pura no presentar términos borato/magnesio como si fueran parte del resultado aplicado. La frecuencia recibida en Hz se convierte una sola vez a kHz (`f_kHz=f_Hz/1000`); debe ser finita y positiva, y dentro del rango de comparación si se etiqueta como tal. `α` no se aplica a óptica.
+
+Caso preregistrado de regresión de la especificación: `T=20 °C,S=35 ppt,z=5 m,pH=8,f=20 kHz → α=2.45898 dB/km`; aproximación `αW=0.09342 dB/km`. Tolerancia `0.001 dB/km` comprueba redondeo/regresión documental, no precisión experimental. Para referencia de fórmula, dominio, y fuente, conservar bibliografía primaria/URL y atribución existente en el documento complementario.
+
+### 10.5 Aceptación de P1 y límites
+
+- Cubre: selección/persistencia/restablecimiento de configuración, procedencia y edición de presets; geometría acotada con sincronización accesible; Coppens; absorción marina y rama viscosa explícita; gráficas derivadas del mismo estado aplicado; pruebas deterministas de contratos, fronteras, unidades, selección de modelo, invalidación y regresión convencional.
+- Cada resultado se etiqueta con modelo, configuración, unidades, condición de preset (sintético o modificado) y limitaciones. Las gráficas no son de propagación acústica, trayectorias ni desempeño de enlace.
+- No cubre en P1: forma de onda acústica, velocidad de propagación efectiva de ruta, reflexión, pérdida total, geometría de rayos, retardos, ruido, fading, Doppler, sincronización, ecualizador, datos de sensores, BER, diversidad o canal óptico. No inventar umbrales/tolerancias para estas fases; antes de implementarlas, acordar contratos de referencia, unidades, dominio, correlación/coherencia, estado entre lotes, PSD y varianza posterior al filtro, retardos fraccionarios, costo y pruebas reproducibles.
+
+### 10.6 Trazabilidad por fase
+
+| Requisito | Fase/estado | Evidencia mínima |
+|---|---|---|
+| Requisitos convencionales, 3 modulaciones, 3 modos, trazas, estadísticas, exportaciones y criterios P01–P10 | Conservados como línea base del producto | Comparación estructural; pruebas existentes preservadas; resultados solo cuando se ejecuten. |
+| Medio acuático, presets/procedencia/edición/restablecimiento; conservar configuración convencional | P1 | Pruebas de cambio de medio, edición/reset y no regresión. |
+| Geometría H/R/zTX/zRX y controles accesibles sincronizados | P1 | Pruebas de dominio y sincronización; revisión estructural accesible; navegador real solo si está disponible/autorizado. |
+| Coppens, Ainslie–McColm y αW explícita; unidades/dominio/tolerancias | P1 | Casos preregistrados de §10.3–10.4, fronteras y contrato de unidades/modelo. |
+| Gráficas acústicas derivadas de configuración | P1 | Prueba de series/datos/ejes y mismo estado que ecuaciones. |
+| Rutas, propagación, reflexión, retardos fraccionarios | P2, futuro | Sin implementar ni afirmar en P1. |
+| Fading, Doppler, ruido, sincronización, ecualización y BER acústica | P3, futuro | Contratos y pruebas deben preceder a afirmaciones/implementación. |
+| Óptica OOK IM/DD; diversidad; importación/calibración | P4–P6, futuro | Ramas/modelos independientes y autorizaciones futuras. |
