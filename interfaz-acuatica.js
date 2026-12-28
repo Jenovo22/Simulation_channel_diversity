@@ -84,7 +84,7 @@ const InterfazAcuatica = (() => {
     const stale=!actual||JSON.stringify(actual)!==JSON.stringify(snapshotRutas);
     $('estadoRutasAcusticas').textContent=stale
       ?'Rutas de la última configuración aplicada; el borrador P1/P2 está obsoleto hasta un cálculo válido. Se conserva el último resultado.'
-      :'Rutas calculadas desde la configuración aplicada P1+P2; no incluyen transferencia ni BER.';
+      :'Rutas calculadas desde la configuración aplicada P1+P2; transferencia P2-02 sin ruido, fading ni BER.';
   }
   function renderRutasCalculadas(){
     if(!resultadoRutas||!snapshotRutas)return;
@@ -105,7 +105,18 @@ const InterfazAcuatica = (() => {
       return `<tr><th scope="row">${sequence}</th><td>${route.distancia_m.toPrecision(8)} m</td><td>${angle}</td><td>${route.retrasoAbsoluto_s.toPrecision(8)} s</td><td>${route.retrasoRelativo_s.toPrecision(8)} s</td><td>${gamma}</td><td>${gammaPower}; fase ${gammaPhase} rad</td><td>${points}; ${interfaces}</td></tr>`;
     }).join('');
     const c=geometry.c_mps;
-    $('datosRutasAcusticas').innerHTML=`<p>Convención: ${resultadoRutas.convencion}. c=${c.toPrecision(8)} m/s (snapshot P1 aplicado); τ=d/c. Γ es coeficiente complejo de presión; |Γ|² es razón de intensidad ideal por interfaz. Valores de material: supuesto editable, no calibración. No se aplican spreading, α, fase de portadora, ruido ni detector.</p><table><caption>Rutas de imagen acústicas calculadas</caption><thead><tr><th scope="col">Camino y fronteras</th><th scope="col">Longitud</th><th scope="col">Ángulo desde normal</th><th scope="col">Retardo absoluto</th><th scope="col">Retardo relativo a primera llegada</th><th scope="col">Γ total</th><th scope="col">|Γ total|² y fase</th><th scope="col">Puntos y Γ por interfaz</th></tr></thead><tbody>${rows}</tbody></table>`;
+    const mode=$('modoTransferenciaAcustica').value,frequencyHz=Number($('frecuenciaTransferenciaAcustica').value);
+    const referenceDistance_m=Number($('referenciaTransferenciaAcustica').value),spreadingExponent=Number($('exponenteTransferenciaAcustica').value);
+    const transferP1=snapshotRutas.p1,absorptionAt=f=>FisicaAcustica.absorcionAcuatica({T:transferP1.T,S:transferP1.S,pH:transferP1.pH,z_m:(transferP1.zTX+transferP1.zRX)/2,f_kHz:f/1000}).alpha_total_db_km;
+    let transfer;
+    try {transfer=mode==='narrowband'
+      ?CanalAcustico.calcularTransferencia(resultadoRutas.rutas,{mode,frequencyHz,absorption_db_km:absorptionAt(frequencyHz),referenceDistance_m,spreadingExponent})
+      :CanalAcustico.calcularTransferencia(resultadoRutas.rutas,{mode,frequenciesHz:[frequencyHz/2,frequencyHz,frequencyHz*2],absorptionByFrequency_db_km:[frequencyHz/2,frequencyHz,frequencyHz*2].map(absorptionAt),referenceDistance_m,spreadingExponent});
+    } catch {transfer={ok:false};}
+    const transferRows=transfer.ok?transfer.routes.map(route=>mode==='narrowband'
+      ?`${route.id}: absorción ${route.absorptionLoss_db.toFixed(6)} dB; spreading ${route.spreadingLoss_db.toFixed(6)} dB; reflexión ${route.reflectionLoss_db===null?'cero':route.reflectionLoss_db.toFixed(6)+' dB'}; total ${route.totalLoss_db===null?'cero':route.totalLoss_db.toFixed(6)+' dB'}; |H|=${route.pressureAmplitude.toExponential(6)}`
+      :`${route.id}: `+route.frequencyResponse.map(bin=>`${bin.frequencyHz} Hz |H|=${bin.pressureAmplitude.toExponential(6)}; absorción=${bin.absorptionLoss_db.toFixed(4)} dB; spreading=${bin.spreadingLoss_db.toFixed(4)} dB`).join(' · ')).join('<br>'):'Transferencia no calculable: revise modo, frecuencia, d_ref, k y configuración P1 aplicada.';
+    $('datosRutasAcusticas').innerHTML=`<p>Convención: ${resultadoRutas.convencion}. c=${c.toPrecision(8)} m/s; τ=d/c; Γ conserva solo fase de reflexión; exp(−j2πfτ) se aplica una sola vez. Modo ${mode}; frecuencia ${frequencyHz} Hz; d_ref=${referenceDistance_m} m; k=${spreadingExponent}. Absorción [dB/km] usa ${transferP1.T} °C, ${transferP1.S} ppt, pH ${transferP1.pH}, z representativa ${(transferP1.zTX+transferP1.zRX)/2} m. Broadband muestra H_i(f) por ruta y no realiza convolución circular ni waveform. Sin ruido/fading/BER.</p><p>${transferRows}</p><table><caption>Rutas de imagen acústicas calculadas</caption><thead><tr><th scope="col">Camino y fronteras</th><th scope="col">Longitud</th><th scope="col">Ángulo desde normal</th><th scope="col">Retardo absoluto</th><th scope="col">Retardo relativo a primera llegada</th><th scope="col">Γ total</th><th scope="col">|Γ total|² y fase</th><th scope="col">Puntos y Γ por interfaz</th></tr></thead><tbody>${rows}</tbody></table>`;
     actualizarEstadoRutas();
   }
   function calcularRutasDesdeUI(){

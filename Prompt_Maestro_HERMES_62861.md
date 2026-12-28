@@ -156,12 +156,14 @@ Esta guía conserva los requisitos del simulador convencional de las secciones 1
 | Fase | Resultado previsto | Estado de autorización |
 |---|---|---|
 | P0 | Auditoría del checkout, contratos existentes, línea base y preparación de integración. | Preparación; no amplía alcance de implementación. |
-| P1 | Selector y configuración acústica, presets editables/procedencia, geometría TX/RX accesible, Coppens, Ainslie–McColm/αW y gráficas calculadas. | **Única fase acuática autorizada en el trabajo actual.** No incluye canal acústico ni óptico. |
-| P2 | Canal acústico determinista por rutas, reflexiones y retardo fraccionario. | Futuro; requiere autorización propia. |
-| P3 | Receptor SISO acústico, fading, Doppler, ruido, sincronización, ecualización y estadísticas compatibles. | Futuro; requiere autorización propia y contratos/criterios previos. No incluye diversidad. |
-| P4 | Enlace óptico independiente OOK IM/DD y Beer–Lambert. | Futuro; requiere autorización propia. |
-| P5 | Diversidad compatible, barridos y evaluación de beneficio/costo para el medio correspondiente. | Futuro; requiere autorización propia y contratos de canal/independencia. |
-| P6 | Importación y contraste externo/experimental, calibración y documentación global. | Futuro; requiere autorización propia y datos/fuentes autorizados. |
+| P1 | Selector y configuración acústica, presets editables/procedencia, geometría TX/RX accesible, Coppens, Ainslie–McColm/αW y gráficas calculadas. | Cerrada sobre la base verificada. No se reabre como parte de P2–P6. |
+| P2 | Canal acústico determinista por rutas, reflexiones, pérdidas físicas y retardo fraccionario. | **Autorizada**; seguir la ficha `odd/tasks/aquatic-p2-p6.md` y sus dependencias. |
+| P3 | Receptor SISO acústico, fading, Doppler, ruido, sincronización, ecualización y estadísticas compatibles. | **Autorizada**; implementar en unidades dependientes con contratos y criterios previos. No incluye diversidad. |
+| P4 | Enlace óptico independiente OOK IM/DD y Beer–Lambert. | **Autorizada**; preservar el motor acústico y convencional. |
+| P5 | Diversidad compatible, barridos y evaluación de beneficio/costo para el medio correspondiente. | **Autorizada**; respetar las hipótesis de canal, independencia y energía TX preregistradas. |
+| P6 | Importación y contraste externo/experimental, calibración y documentación global. | **Autorizada**; usar solo fuentes/datos autorizados y dejar calibración de campo pendiente si faltan datos equivalentes. |
+
+**Autorización vigente (2026-12-28):** el usuario autorizó completar P2–P6 en la rama local siguiendo la ficha por fases. Esta autorización no autoriza push, PR, merge ni integración a `main`. El RDD nativo permanece habilitado. El consentimiento `declined` se limita a la revisión nativa de la candidata P2-01: no crea aprobación/recibo ni desactiva revisiones futuras. Las fases continúan con sus verificaciones funcionales y criterios científicos; no se declara implementada ni validada una fase antes de observar su evidencia.
 
 La hoja de ruta no valida capacidades futuras. La implementación de cada etapa informa sus límites, pruebas observadas y verificaciones no disponibles; una matriz o un selector no demuestra que una técnica esté implementada. Para cada modelo, registrar ecuación/algoritmo, fuente y atribución, unidades/conversiones, dominio, supuestos, límites, citas y trazabilidad de prueba unitaria, integración, regresión y reproducibilidad. Los umbrales científicos y tolerancias se fijan antes de ejecutar la prueba, con referencia y razón documentadas; nunca se acomodan después del resultado. En trabajos sobre modelos estadísticos, definir además semilla/stream, independencia, presupuestos y condiciones de comparación antes de interpretar curvas.
 

@@ -63,3 +63,28 @@ Los siguientes son cálculos analíticos/regresión geométrica con `16·Number.
 ## Exclusiones de P2-01
 
 No calcular spreading, absorción `αd`, ganancias completas `A_i`, fase `exp(−j2πfcτi)`, muestras discretas, interpolación fraccionaria, suma `y[n]`, ruido, fading, Doppler, sincronización, ecualización ni BER. P2-02 añade transferencias/retardos fraccionarios. P3 implementa el motor de enlace SISO. No usar geometría de imagen para simular batimetría, refracción por perfil `c(z)`, orillas ni un sitio real.
+
+## Contrato preregistrado — transferencia determinista P2-02
+
+P2-02 amplía las rutas P2-01 sin cambiar geometría ni producto complejo `Γ`. Se declara propagación homogénea sobre longitud de ruta; cada ruta usa `d_ref=1 m` por defecto y exponente `k` explícito (esférico 2, cilíndrico 1, empírico 1.5). `H` describe geometría y nunca selecciona `k`. Para frecuencia `f`:
+
+```text
+TLspread_i = 10 k log10(d_i / d_ref)                 [dB]
+TLabs_i(f) = α(f) d_i / 1000                         [dB], α [dB/km]
+TLreflection_i = −20 log10(|Γ_i|)                    [dB]
+TLtotal_i(f) = TLspread_i + TLabs_i(f) + TLreflection_i
+A_i(f) = 10^(−TLtotal_i(f)/20) · Γ_i/|Γ_i|           [pressure amplitude]
+H_i(f) = A_i(f) exp(−j 2π f τ_i)
+```
+
+For `Γ=0`, pressure contribution is exactly zero and reflection/total loss is represented as `null` with `zeroReflection: true`, rather than Infinity. The spreading term uses `log10(d_i)−log10(d_ref)` to avoid overflow in the intermediate ratio for finite distances; any non-finite derived absorption, loss, complex response, or summed power is rejected with a structured error. The route phase is applied once in the transfer API; `Γ` retains only boundary phase. Absorption comes from the declared P1 Ainslie–McColm or freshwater αW approximation at supplied frequency and environmental snapshot. This is analytical, not site calibration.
+
+Narrowband mode returns one complex `H_i(f_c)` per route. Broadband mode explicitly returns per-route bins `H_i(f)` over caller-supplied positive frequencies; it does not claim a waveform convolution. If converted into a time response, convolution must be linear with explicit zero padding/guards and documented tail, never unpadded circular FFT multiplication. Deterministic narrowband sample application uses a complex envelope, linear two-point fractional-delay interpolation, and output length `N + ceil(max(τ_i Fs))`; outside-input samples are zero. Physical delay is never rounded to a symbol. Interpolation preregistration is a normalized complex-envelope band `0 ≤ f ≤ 0.05 Fs`; linear interpolation's worst-case magnitude error for a half-sample delay is `1−cos(π·0.05)=0.012312`, so acceptance is ≤0.013 magnitude error for the half-sample fixture; its symmetric two-tap response has exact half-sample linear phase in-band. No phase-error bound is claimed for arbitrary fractional offsets or above the declared band.
+
+### Sources, domains, and fixtures
+
+- Ainslie & McColm (1998), “A simplified formula for viscous and chemical absorption in sea water,” *JASA* 103(3), 1671–1672, DOI [10.1121/1.421258](https://doi.org/10.1121/1.421258): P1 absorption model and dB/km input; freshwater remains the explicitly limited αW approximation.
+- Snakowska & Idczak (2006), linked above: complex pressure reflection and outgoing-wave convention. This phase is separate from geometric delay.
+- Cochrane & Moors-Murphy (2017), linked above: transmission-loss context; not a calibration dataset.
+- `f>0 Hz`; finite positive `d_ref`, `Fs`, and distances; `k ∈ {1, 1.5, 2}`; `α≥0 dB/km`; finite Γ components and delays. Frequency and mode are explicit. No noise, fading, Doppler, waveform detector, BER, external data, or empirical validation.
+- Analytic fixtures: 20 dB gives amplitude `0.1` and power `0.01`; `α=2 dB/km, d=1500 m` gives `3 dB`; `d=d_ref, Γ=1, α=0` gives unit gain; complex path contributions add as pressure, not power; integer and half-sample delays preserve physical delay and zero-padded tails; broadband bins match the narrowband formula at the same frequency.

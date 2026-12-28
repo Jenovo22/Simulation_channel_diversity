@@ -85,7 +85,7 @@
 <div id="resultadosFisicosAcusticos" aria-live="polite"><p id="velocidadSonidoResultado">Aplique una configuración válida para calcular c con Coppens.</p><p id="absorcionResultado">Aplique una configuración válida para calcular α.</p><p id="avisosModeloAcustico" class="ayuda"></p></div>
 <section id="panelRutasAcusticas" aria-labelledby="tituloRutasAcusticas">
 <h3 id="tituloRutasAcusticas">Rutas acústicas deterministas · P2-01</h3>
-<p>Se calculan geometría especular, retardos y coeficientes complejos de presión desde una configuración P1 aplicada. Las densidades y velocidades de materiales son supuestos representativos editables; no son datos del lugar ni calibración. Esta etapa no aplica spreading/absorción por ruta, no crea waveform y no calcula BER.</p>
+<p>P2-01 calcula rutas y reflexión; P2-02 añade spreading, absorción, transferencia compleja y retardos fraccionarios deterministas. Los parámetros físicos se declaran; no son calibración del lugar. No se incorpora ruido, fading ni BER.</p>
 <label>Densidad del agua para reflexión [kg/m³] <input id="rhoAguaAcustica" type="number" min="0" step="any" value="1000"></label>
 <label>Modelo de superficie <select id="fronteraSuperiorAcustica"><option value="presion-liberada">Presión liberada ideal (Γ = −1)</option><option value="agua-aire">Interfaz agua–aire (propiedades de referencia)</option></select></label>
 <label>Densidad de aire para interfaz agua–aire [kg/m³] <input id="rhoAireAcustica" type="number" min="0" step="any" value="1.2"></label>
@@ -95,7 +95,11 @@
 <label>Velocidad longitudinal del fondo [m/s] <input id="cFondoAcustico" type="number" min="0" step="any"></label>
 <label>Máximo de reflexiones por camino <input id="numeroRebotesAcusticos" type="number" min="1" max="4" step="1"></label>
 <p id="procedenciaRutaAcustica" class="ayuda">Los valores son supuestos iniciales editables, independientes del campo descriptivo P1.</p>
-<div class="acciones"><button type="button" id="calcularRutasAcusticas">Calcular rutas P2-01</button></div>
+<div class="acciones"><button type="button" id="calcularRutasAcusticas">Calcular rutas y transferencia P2-02</button></div>
+<label>Respuesta determinista <select id="modoTransferenciaAcustica"><option value="narrowband">Banda estrecha</option><option value="broadband">Banda ancha · respuesta por frecuencia</option></select></label>
+<label>Frecuencia central [Hz] <input id="frecuenciaTransferenciaAcustica" type="number" min="100" step="any" value="20000"></label>
+<label>Distancia de referencia d_ref [m] <input id="referenciaTransferenciaAcustica" type="number" min="0.001" step="any" value="1"></label>
+<label>Exponente de spreading k <select id="exponenteTransferenciaAcustica"><option value="2">Esférico · k=2</option><option value="1">Cilíndrico · k=1</option><option value="1.5">Empírico · k=1.5</option></select></label>
 <p id="estadoRutasAcusticas" class="ayuda" role="status" aria-live="polite">Aplique una configuración P1 válida para calcular rutas.</p>
 <div id="diagramaRutasAcusticas" class="grafica-svg" aria-label="Diagrama calculado de rutas acústicas"></div>
 <div id="datosRutasAcusticas"><p>Los datos accesibles de rutas aparecerán después de un cálculo válido.</p></div>
@@ -106,7 +110,7 @@
 <figure><figcaption>Velocidad del sonido · Coppens</figcaption><div id="graficaVelocidadAcustica" class="grafica-svg" aria-label="Gráfica calculada de velocidad del sonido"></div><details><summary>Datos accesibles de c</summary><div id="datosGraficaVelocidad">Aplique una configuración válida para ver los datos.</div></details></figure>
 <figure><figcaption>Absorción escalar · Ainslie–McColm o αW aproximada</figcaption><div id="graficaAbsorcionAcustica" class="grafica-svg" aria-label="Gráfica calculada de absorción"></div><details><summary>Datos accesibles de α</summary><div id="datosGraficaAbsorcion">Aplique una configuración válida para ver los datos.</div></details></figure>
 </div>
-<p id="limitesAcusticos" class="ayuda">P1 conserva los modelos escalares; P2-01 calcula solo geometría de rutas, reflexión de presión y retardos absolutos/relativos. No calcula transferencia, waveform ni BER.</p>
+<p id="limitesAcusticos" class="ayuda">P1 conserva modelos escalares; P2 calcula rutas, pérdidas deterministas, reflexión y retardo fraccionario. No incluye ruido, fading ni BER.</p>
 <details><summary>Parámetros reservados para etapas futuras</summary><p>Los parámetros de densidad y fondo no intervienen en cálculos P1; P2-01 usa densidad de reflexión y propiedades representativas del fondo como parámetros explícitos. Oleaje, movimiento/corriente, ruido, fading, Doppler y diversidad siguen siendo fases futuras.</p></details>
 <div class="acciones"><button type="button" id="aplicarAcustico">Aplicar configuración</button><button type="button" id="restablecerAcustico">Restablecer perfil base</button></div>
 <p id="avisoAcustico" role="status" aria-live="polite"></p>

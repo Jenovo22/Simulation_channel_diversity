@@ -59,11 +59,13 @@ P1 deja configuración acústica, geometría, Coppens, absorción y gráficas ca
 
 ### P2-02 — Transferencia acústica determinista, pérdidas y retardo fraccionario
 
-- **Estado:** pendiente.
+- **Estado:** implementación funcional completa y verificada; evaluación/revisión RDD pendiente por fallo nativo de filesystem de solo lectura. P2-01 fue declinada solo para su candidata; RDD global permanece ON.
 - **Ruta/evidencia:** escritor delegado; integra cálculo por ruta, respuesta y UI con pruebas de señal/unidades/documentación.
 - **Trabajo:** extender rutas con `TL_i(f)=10k log10(d_i/d_ref)+α(f)d_i/1000` en condiciones declaradas, amplitud `10^(−TL/20)` y producto de Γ por reflexión; fase de propagación `exp(−j2πfcτ_i)` una sola vez. `d_ref=1 m` y k (esférico 2, cilíndrico 1, empírico 1.5) se explicitan; no inferir k desde H. Frecuencia banda estrecha vs banda ancha es una elección visible: la segunda aplica respuesta dependiente de frecuencia por ruta y documenta método/fase, sin convolución circular accidental. Crear respuesta determinista `h(t,τ)`/equivalente muestreable y retardos fraccionarios con interpolación/filtro cuyo error se preregistra; no redondear retardos físicos a símbolos. Separar pérdidas de absorción, spreading/reflexión y pérdida total para inspección. No incluir ruido/fading ni afirmar BER.
 - **Aceptación/prueba:** ruta de ganancia unitaria conserva señal; 20 dB deterministas dan amplitud .1 y potencia .01; absorción concuerda con `α·d_km`, dos llegadas suman complejo con fase y no potencia, retardo entero/fraccionario y respuesta impulsiva/frecuencial con fixtures analíticos. Guardas/colas y referencia temporal se verifican; resultados finitos en dominio y sin pérdida/fase duplicada. UI rotula modo/frecuencia/modelo y pérdida por contribución.
 - **Rollback:** retirar solo transferencia/retardos, integración P2-02, tests/docs; P2-01 permanece.
+- **Verificación observada:** `node canal-acustico.test.js` 15/15 (incluye RED inicial 8/14 por API ausente y una regresión RED 14/15 por fase derivada no finita, corregida con 15/15); los nueve runners P1 aprobaron 3, 7, 6, 7, 25, 7, 12, 14 y 4 casos; `node --test` 100/100; tres `node --check`, `git diff --check` y `git diff --cached --check` aprobados.
+- **RDD:** assessment falló por declaración de archivos sin seguimiento requerida (`unassessable`, `review_due=true`); el STATUS canónico falló de forma tipada `operation_failed`, causa `read-only file system`, `mutation_outcome=not_started`. No se inventó aprobación ni se repitió el ciclo.
 - **Forecast:** 350–500 líneas.
 
 ### P3-01 — Canal acústico SISO a ritmo de muestra y estado de paquete
@@ -169,12 +171,19 @@ Cada escritor registra los comandos exactos y sus resultados, incluyendo RED, GR
 - **Branch de P2–P6:** `feat/aquatic-p2-p6`, creada localmente desde P1 cerrado. Preparación documental confirmada en `ded6dbf8673ff6e9d24f40df4cec602ce874afd8`.
 - **Protecciones verificadas antes de crear:** `.atl/`, `Apuntes_HERMES_IEEE.pdf` y `Especificacion_Maestra_HERMES_62861_Canal_Acuatico.md` estaban sin seguimiento; deben seguir intactos y excluidos de staging.
 - **Preparación observada:** ficha inicial escrita/leída y confirmada; espejo completo Engram `odd/aquatic-p2-p6/tasks` (#637) creado y leído antes de implementar. P2-01 y su corrección registradas arriba; sincronización de esta actualización se hace en el cierre del padre.
-- **Siguiente unidad:** P2-02 — transferencia y retardos fraccionarios; no iniciada. P3–P6 siguen pendientes. Antes de nuevas unidades debe resolverse el checking no disponible descrito abajo; no se solicita una nueva autorización de alcance por fase.
+- **Siguiente unidad:** P2-02 — transferencia determinista y retardos fraccionarios; iniciada tras la decisión explícita de omitir la revisión nativa de P2-01. P3–P6 siguen pendientes y conservan su orden/dependencias.
 
 ## Estado de comprobación automática
 
 - El modo RDD sigue globalmente ON; no fue desactivado. Las omisiones autorizadas para candidatas P1 no se trasladan a P2–P6.
-- Evaluación nativa inicial de P2-01 desde `f0563b1`: medium, 631 líneas, `review_due=true`, `slice_budget_reached`. El STATUS exacto devolvió `intended_untracked_selection_required` y pidió la operación externa `external.select_intended_untracked`, no disponible en este entorno. No hubo START, lineage, consentimiento v3, decline ni revisión aprobada.
-- La corrección funcional posterior cambió el target; el padre evalúa la candidata final y conserva el resultado exacto en memoria. No se fabrica el JSON de una selección cuya definición/captura no está disponible, ni se usa otra operación como sustituto.
-- P2-01 tiene pruebas funcionales y verificación independiente focalizada; no se presenta como revisión automática aprobada ni como P2 completa. Se requiere una decisión de configuración para quitar el bloqueo recurrente de checking, no una nueva decisión física de diseño.
+- La candidata P2-01 se presentó al flujo nativo tras actualizar y sincronizar Gentle AI. El usuario respondió `declined` al consentimiento de esa candidata; se omite únicamente esa revisión, sin crear aprobación/recibo y sin desactivar RDD.
+- P2-01 mantiene sus pruebas funcionales y verificación independiente focalizada. No se declara revisión automática aprobada ni P2 completa. Las fases posteriores continúan con los criterios funcionales y el RDD nativo sigue ON para candidatas futuras.
 - No se hizo push, PR ni merge a `main`; archivos personales sin seguimiento intactos.
+
+## Log
+
+- **L1:** Solicitud original: completar las fases P2–P6 previamente autorizadas, mantener las validaciones y no publicar cambios remotamente sin autorización.
+- **L2 — 2026-12-28:** El usuario respondió `declined` para el consentimiento nativo específico de P2-01. Se omite esa revisión, RDD permanece ON y el trabajo continúa bajo las comprobaciones funcionales ordinarias.
+- **L3 — 2026-12-28:** Se inicia P2-02 conforme a su contrato existente; el escritor debe preregistrar fixtures/fuentes, observar RED, implementar GREEN y documentar resultados reales.
+- **L4 — 2026-12-28:** Revisión del padre encontró que entradas finitas extremas podían producir `Infinity`/`NaN` al dividir distancias o formar `f·τ`. Se preregistró una regresión RED, se usó diferencia de logaritmos para el spreading y se añadieron rechazos estructurados para respuestas/sumas derivadas no finitas.
+- **L5 — 2026-12-28:** P2-02 pasó las comprobaciones funcionales; la revisión nativa quedó pendiente porque Gentle AI no pudo abrir el checkout por `read-only file system`. Se conserva el cambio local y no se infiere PASS.

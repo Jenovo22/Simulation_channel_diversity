@@ -118,6 +118,75 @@ const CanalAcustico = (() => {
     return {ok:true,rutas,convencion:'Re{P·exp(+jωt)}, onda saliente exp(−jkr)',c_mps:g.c_mps,
       materialFondo:c.materialFondo,limiteRebotes:c.maxRebotes};
   }
-  return {MATERIALES_FONDO,configuracionInicial,validarConfiguracion,reflexionPresion,calcularRutas};
+  function validarTransferencia(rutas, opciones) {
+    if(!Array.isArray(rutas)||!rutas.length||!opciones||typeof opciones!=='object')return 'rutas/opciones';
+    if(!['narrowband','broadband'].includes(opciones.mode))return 'mode';
+    if(!esFinitoPositivo(opciones.referenceDistance_m))return 'referenceDistance_m';
+    if(![1,1.5,2].includes(opciones.spreadingExponent))return 'spreadingExponent';
+    const fs=opciones.mode==='narrowband'?opciones.frequencyHz:opciones.frequenciesHz;
+    if(!Array.isArray(fs)&&opciones.mode==='broadband')return 'frequenciesHz';
+    if(!(opciones.mode==='narrowband'?esFinitoPositivo(fs):Array.isArray(fs)&&fs.length>0&&fs.every(esFinitoPositivo)))return 'frequencyHz';
+    const alphas=opciones.mode==='narrowband'?[opciones.absorption_db_km]:opciones.absorptionByFrequency_db_km;
+    if(!Array.isArray(alphas)&&opciones.mode==='broadband')return 'absorptionByFrequency_db_km';
+    if(!(opciones.mode==='narrowband'?Number.isFinite(opciones.absorption_db_km)&&opciones.absorption_db_km>=0:Array.isArray(alphas)&&alphas.length===fs.length&&alphas.every(v=>Number.isFinite(v)&&v>=0)))return 'absorption_db_km';
+    for(const route of rutas)if(!route||!esFinitoPositivo(route.distancia_m)||!Number.isFinite(route.retrasoAbsoluto_s)||route.retrasoAbsoluto_s<0
+      ||!route.gamma||![route.gamma.re,route.gamma.im].every(Number.isFinite))return 'route';
+    return null;
+  }
+  function calcularTransferencia(rutas, opciones) {
+    const error=validarTransferencia(rutas,opciones);
+    if(error)return {ok:false,error:`Configuración de transferencia inválida: ${error}.`};
+    const frequencies=opciones.mode==='narrowband'?[opciones.frequencyHz]:opciones.frequenciesHz;
+    const alphas=opciones.mode==='narrowband'?[opciones.absorption_db_km]:opciones.absorptionByFrequency_db_km;
+    const routeResponses=rutas.map(route=>{
+      const gammaMagnitude=Math.hypot(route.gamma.re,route.gamma.im);
+      const spreadingLoss_db=10*opciones.spreadingExponent*(Math.log10(route.distancia_m)-Math.log10(opciones.referenceDistance_m));
+      const atFrequency=frequencies.map((frequencyHz,index)=>{
+        const absorptionLoss_db=alphas[index]*route.distancia_m/1000;
+        const reflectionLoss_db=gammaMagnitude===0?null:-20*Math.log10(gammaMagnitude);
+        const totalLoss_db=reflectionLoss_db===null?null:spreadingLoss_db+absorptionLoss_db+reflectionLoss_db;
+        const pressureAmplitude=gammaMagnitude===0?0:10**(-(spreadingLoss_db+absorptionLoss_db)/20)*gammaMagnitude;
+        const phaseGamma=Math.atan2(route.gamma.im,route.gamma.re);
+        const phase=phaseGamma-2*Math.PI*frequencyHz*route.retrasoAbsoluto_s;
+        const response={re:pressureAmplitude*Math.cos(phase),im:pressureAmplitude*Math.sin(phase)};
+        if(![absorptionLoss_db,spreadingLoss_db,pressureAmplitude,response.re,response.im].every(Number.isFinite)
+          ||(reflectionLoss_db!==null&&!Number.isFinite(reflectionLoss_db))
+          ||(totalLoss_db!==null&&!Number.isFinite(totalLoss_db)))return {invalid:true};
+        return {frequencyHz,absorptionLoss_db,spreadingLoss_db,reflectionLoss_db,totalLoss_db,pressureAmplitude,response,zeroReflection:gammaMagnitude===0};
+      });
+      if(atFrequency.some(item=>item.invalid))return {invalid:true};
+      return opciones.mode==='narrowband'?{id:route.id,...atFrequency[0]}:{id:route.id,frequencyResponse:atFrequency};
+    });
+    if(routeResponses.some(route=>route.invalid))return {ok:false,error:'La transferencia derivada excede la representación numérica finita.'};
+    const selected=opciones.mode==='narrowband'?routeResponses:[];
+    const sum=selected.reduce((v,path)=>({re:v.re+path.response.re,im:v.im+path.response.im}),{re:0,im:0});
+    if(![sum.re,sum.im,sum.re**2+sum.im**2].every(Number.isFinite))return {ok:false,error:'La suma compleja excede la representación numérica finita.'};
+    return {ok:true,mode:opciones.mode,referenceDistance_m:opciones.referenceDistance_m,
+      spreadingExponent:opciones.spreadingExponent,routes:routeResponses,
+      ...(opciones.mode==='narrowband'?{sum,sumPower:sum.re**2+sum.im**2}:{convolution:'not applied; bins are per-path frequency response only'})};
+  }
+  function aplicarBandaEstrecha(samples,rutas,opciones) {
+    if(!Array.isArray(samples)||!samples.length||!samples.every(s=>Array.isArray(s)&&s.length===2&&s.every(Number.isFinite)))return {ok:false,error:'samples'};
+    if(!esFinitoPositivo(opciones?.sampleRate_Hz))return {ok:false,error:'sampleRate_Hz'};
+    const transfer=calcularTransferencia(rutas,{...opciones,mode:'narrowband'});
+    if(!transfer.ok)return transfer;
+    const delayed=rutas.map(route=>route.retrasoAbsoluto_s*opciones.sampleRate_Hz);
+    if(!delayed.every(Number.isFinite))return {ok:false,error:'delaySamples'};
+    const guards={before:0,after:Math.ceil(Math.max(...delayed))};
+    const output=Array.from({length:samples.length+guards.after},()=>[0,0]);
+    for(let p=0;p<rutas.length;p++){
+      const delay=delayed[p],integer=Math.floor(delay),fraction=delay-integer,gain=transfer.routes[p].response;
+      for(let n=0;n<samples.length;n++){
+        const [re,im]=samples[n];
+        for(const [offset,weight] of [[integer,1-fraction],[integer+1,fraction]])if(weight!==0&&n+offset<output.length){
+          const valueRe=(re*gain.re-im*gain.im)*weight,valueIm=(re*gain.im+im*gain.re)*weight;
+          output[n+offset][0]+=valueRe;output[n+offset][1]+=valueIm;
+        }
+      }
+    }
+    return {ok:true,samples:output,routes:delayed.map(delaySamples=>({delaySamples})),guards,
+      interpolation:'linear two-point fractional delay',interpolationBandFractionFs:0.05,maxMagnitudeError:1-Math.cos(Math.PI*0.05)};
+  }
+  return {MATERIALES_FONDO,configuracionInicial,validarConfiguracion,reflexionPresion,calcularRutas,calcularTransferencia,aplicarBandaEstrecha};
 })();
 if(typeof module!=='undefined')module.exports=CanalAcustico;
