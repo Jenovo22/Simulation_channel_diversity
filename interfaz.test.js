@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 class Elemento {
   constructor(value=''){this.value=value;this.innerHTML='';this.textContent='';this.disabled=false;this.hidden=false;this.listeners={};this.options=[];this.style={};this.dataset={};}
-  addEventListener(tipo,fn){this.listeners[tipo]=fn;}
+  addEventListener(tipo,fn){const anterior=this.listeners[tipo];this.listeners[tipo]=anterior?e=>{anterior(e);return fn(e);}:fn;}
   setAttribute(k,v){this[k]=v;}
   append(...xs){this.options.push(...xs);}
   replaceChildren(...xs){this.options=xs;}
@@ -21,7 +21,7 @@ function cargar(){
   for(const [k,v] of Object.entries(defaults)) if(els[k]) els[k].value=v;
   const document={getElementById:id=>els[id],createElement:()=>new Elemento(),addEventListener(){}};
   const context=vm.createContext({document,console,setTimeout,clearTimeout,setInterval,clearInterval,Blob,URL,Option:function(t,v){this.text=t;this.value=v;},window:{matchMedia:()=>({matches:true})}});
-  for(const nombre of ['motor.js','motor-numerico.js','docente.js','grafico.js','interfaz.js']) vm.runInContext(fs.readFileSync(nombre,'utf8'),context,{filename:nombre});
+  for(const nombre of ['motor.js','motor-numerico.js','docente.js','grafico.js','medio-acuatico.js','interfaz-acuatica.js','interfaz.js']) vm.runInContext(fs.readFileSync(nombre,'utf8'),context,{filename:nombre});
   return {els,app:vm.runInContext('Aplicacion',context),grafico:vm.runInContext('Grafico',context),html};
 }
 test('HTML carga motor compartido antes de interfaz y expone 18 etapas',()=>{

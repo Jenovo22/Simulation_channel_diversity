@@ -158,12 +158,12 @@ Esta guía conserva los requisitos del simulador convencional de las secciones 1
 | P0 | Auditoría del checkout, contratos existentes, línea base y preparación de integración. | Preparación; no amplía alcance de implementación. |
 | P1 | Selector y configuración acústica, presets editables/procedencia, geometría TX/RX accesible, Coppens, Ainslie–McColm/αW y gráficas calculadas. | **Única fase acuática autorizada en el trabajo actual.** No incluye canal acústico ni óptico. |
 | P2 | Canal acústico determinista por rutas, reflexiones y retardo fraccionario. | Futuro; requiere autorización propia. |
-| P3 | Fading, Doppler, ruido, sincronización, ecualización, estadísticas y diversidad acústica compatibles. | Futuro; requiere autorización propia y contratos/criterios previos. |
+| P3 | Receptor SISO acústico, fading, Doppler, ruido, sincronización, ecualización y estadísticas compatibles. | Futuro; requiere autorización propia y contratos/criterios previos. No incluye diversidad. |
 | P4 | Enlace óptico independiente OOK IM/DD y Beer–Lambert. | Futuro; requiere autorización propia. |
-| P5 | Integración de diversidad, barridos y evaluación de beneficio/costo para el medio compatible. | Futuro; requiere autorización propia. |
+| P5 | Diversidad compatible, barridos y evaluación de beneficio/costo para el medio correspondiente. | Futuro; requiere autorización propia y contratos de canal/independencia. |
 | P6 | Importación y contraste externo/experimental, calibración y documentación global. | Futuro; requiere autorización propia y datos/fuentes autorizados. |
 
-La hoja de ruta no valida capacidades futuras. La implementación de cada etapa informa sus límites, pruebas observadas y verificaciones no disponibles; una matriz o un selector no demuestra que una técnica esté implementada. Los umbrales científicos y tolerancias se fijan antes de ejecutar la prueba, con referencia y razón documentadas; nunca se acomodan después del resultado.
+La hoja de ruta no valida capacidades futuras. La implementación de cada etapa informa sus límites, pruebas observadas y verificaciones no disponibles; una matriz o un selector no demuestra que una técnica esté implementada. Para cada modelo, registrar ecuación/algoritmo, fuente y atribución, unidades/conversiones, dominio, supuestos, límites, citas y trazabilidad de prueba unitaria, integración, regresión y reproducibilidad. Los umbrales científicos y tolerancias se fijan antes de ejecutar la prueba, con referencia y razón documentadas; nunca se acomodan después del resultado. En trabajos sobre modelos estadísticos, definir además semilla/stream, independencia, presupuestos y condiciones de comparación antes de interpretar curvas.
 
 ## 10. Contrato de P1: configuración y modelos acústicos
 

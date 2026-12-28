@@ -3,11 +3,13 @@ const Aplicacion = (() => {
   'use strict';
   const $=id=>document.getElementById(id),{esc,tabla}=Grafico;
   const etapas=Docente.etapas;
+  const medioActivo=()=>InterfazAcuatica?.estado?.medioActivo||'convencional';
   const estado={resultado:null,estadistica:null,paso:0,simbolo:0,sucio:false,ejecutando:false,
     control:null,generacion:0,reloj:null,zoom:1,seleccionado:false,ejemploActivo:false,modo:'didactico',onda:null};
   const numero=id=>Number($(id).value);
   const mensaje=t=>$('aviso').textContent=t;
   function configuracion() {
+    if(medioActivo()!=='convencional')throw Error('La configuración I/Q solo se puede ejecutar en el medio convencional.');
     const tecnica=$('tecnica').value,ramas=numero('ramas');
     if(tecnica==='SISO'&&ramas!==1) throw Error('SISO requiere una RX. Elija SC, EGC o MRC para varias ramas.');
     const c={formato:$('formato').value,canal:$('canal').value,tecnica,ramas,
@@ -39,6 +41,7 @@ const Aplicacion = (() => {
     for(const id of ['exportarJSON','exportarCSV','exportarSVG'])$(id).disabled=invalido;
   }
   function aplicar() {
+    if(medioActivo()!=='convencional') {mensaje('P1 acústica solo guarda parámetros; no ejecuta canal ni calcula BER.');return false;}
     detener();cancelar();estado.generacion++;
     try {
       const c=configuracion(),ondaConfig={sps:numero('sps'),beta:numero('beta'),span:numero('span')};
@@ -52,6 +55,7 @@ const Aplicacion = (() => {
       }
       const resultado=Numerico.simular({...c,limiteTrazas:240});
       estado.resultado=resultado;estado.ondaConfig=ondaConfig;estado.sucio=false;
+      InterfazAcuatica?.registrarConvencionalAplicada();
       estado.estadistica=null;estado.paso=0;estado.simbolo=0;estado.seleccionado=estado.ejemploActivo&&c.semilla===79&&c.bits==='101100011101';
       $('curvas').innerHTML='';$('resultados').innerHTML='';$('ganancias').innerHTML='';
       $('estadoBarrido').textContent='Sin resultados estadísticos actuales.';
@@ -61,6 +65,7 @@ const Aplicacion = (() => {
     } catch(error) {estado.sucio=true;estado.estadistica=null;if(estado.resultado)pintar();mensaje(`${error.message} No se ejecutó la combinación incompatible.`);habilitarExportacion();return false;}
   }
   function pintar() {
+    if(medioActivo()!=='convencional')return;
     const r=estado.resultado;if(!r)return;
     const s=estado.simbolo,t=r.trazas[s],c=r.parametros;
     estado.onda=Numerico.onda(r.trazas.map(v=>v.x),{...estado.ondaConfig,seleccion:s});
@@ -88,6 +93,7 @@ const Aplicacion = (() => {
   }
   function mover(p) {detener();estado.paso=Math.max(0,Math.min(17,p));pintar();}
   function cambiarModo() {
+    if(medioActivo()!=='convencional')return;
     cancelar();estado.generacion++;estado.modo=$('modo').value;estado.estadistica=null;
     $('estadistico').hidden=estado.modo==='didactico';
     $('tituloEstadistico').textContent=estado.modo==='investigacion'?'Investigación: compare recursos bajo condiciones equivalentes':'Simulación: QPSK, 8-QAM y 16-QAM';
@@ -141,6 +147,7 @@ const Aplicacion = (() => {
     }))+'<p>Interpolación log BER solo con puntos positivos y ≥20 errores que encierren la meta. Antenas/cadenas RX adicionales y pilotos tienen costo; no se atribuye consumo de FPGA. En comparaciones de ρ/K el cambio es de canal, no ahorro marginal por otra antena.</p>';
   }
   async function ejecutarBarrido() {
+    if(medioActivo()!=='convencional') {mensaje('P1 acústica no implementa canal ni BER; no se inició el barrido.');return null;}
     if(estado.ejecutando)return;
     // Validar solo parámetros comunes: los bits/onda didácticos no son entrada PRBS del barrido.
     cancelar();estado.generacion++;estado.estadistica=null;
@@ -187,6 +194,7 @@ const Aplicacion = (() => {
     return estado.estadistica;
   }
   function exportacion(tipo) {
+    if(medioActivo()!=='convencional')throw Error('P1 acústica todavía no tiene resultados de canal para exportar.');
     if(estado.sucio&&!estado.estadistica)throw Error('Resultados obsoletos: aplique la configuración o ejecute un barrido válido.');
     if(estado.modo!=='didactico'&&!estado.estadistica)throw Error('No hay resultados estadísticos actuales para exportar.');
     const r=estado.resultado,e=estado.estadistica;
@@ -206,6 +214,21 @@ const Aplicacion = (() => {
       a.href=url;a.download=`hermes-${Numerico.version}-semilla-${(estado.estadistica?.semilla??estado.resultado.semilla)}.${tipo}`;a.click();
       setTimeout(()=>URL.revokeObjectURL(url),1000);
     } catch(error){mensaje(error.message);}
+  }
+  function medioCambiado(medio) {
+    cancelar();estado.generacion++;estado.resultado=null;estado.estadistica=null;estado.sucio=true;
+    estado.ejecutando=false;estado.control=null;estado.paso=0;estado.simbolo=0;estado.seleccionado=false;
+    $('curvas').innerHTML='';$('resultados').innerHTML='';$('ganancias').innerHTML='';$('topologia').innerHTML='';
+    $('cadena').innerHTML='';$('ficha').innerHTML='';$('identidad').textContent='';$('titulo').textContent='';
+    $('estadoBarrido').textContent=medio==='acustico'
+      ?'Resultados convencionales invalidados por cambio de medio; no hay simulación acústica.'
+      :'Medio convencional restaurado. Aplique la configuración para crear una realización nueva.';
+    $('progreso').value=0;$('cancelar').disabled=true;$('ejecutar').disabled=false;
+    $('experimentoConvencional').hidden=medio==='acustico';$('form').hidden=medio==='acustico';
+    $('modoConvencional').hidden=medio==='acustico';$('panelAcustico').hidden=medio!=='acustico';
+    habilitarExportacion();
+    if(medio==='acustico')mensaje('Configuración acústica P1: sin canal, recepción, BER ni barrido.');
+    else mensaje('Configuración convencional restaurada; aplique para recalcular.');
   }
   function ejemplo() {
     const valores={formato:'QPSK',fuente:'manual',bits:'101100011101',canal:'rayleigh',tecnica:'SISO',ramas:'1',
@@ -241,5 +264,6 @@ const Aplicacion = (() => {
     $('decisionManual').innerHTML=Grafico.constelacion(r.tabla,{x:r.trazas[estado.simbolo].x,z,bits:''})+`<p>Muestra ${esc(Docente.par(z))}: ${r.tabla[d.indice].bits}; d²=${Docente.f(d.d2[d.indice])}. BER del experimento sin modificar.</p>`;
   });
   aplicar();cambiarModo();detener();
-  return {estado,etapas,configuracion,aplicar,pintar,mover,invalidar,cambiarModo,ejecutarBarrido,cancelar,exportacion,ejemplo};
+  return {estado,etapas,configuracion,aplicar,pintar,mover,invalidar,cambiarModo,ejecutarBarrido,cancelar,exportacion,ejemplo,medioCambiado};
 })();
+InterfazAcuatica.iniciar(Aplicacion);

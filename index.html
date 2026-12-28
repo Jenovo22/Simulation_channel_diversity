@@ -5,7 +5,7 @@
 <title>HERMES 62861 · Laboratorio de comunicaciones</title>
 <link rel="stylesheet" href="estilo.css">
 <script defer src="motor.js"></script><script defer src="motor-numerico.js"></script>
-<script defer src="docente.js"></script><script defer src="grafico.js"></script><script defer src="interfaz.js"></script>
+<script defer src="docente.js"></script><script defer src="grafico.js"></script><script defer src="medio-acuatico.js"></script><script defer src="interfaz-acuatica.js"></script><script defer src="interfaz.js"></script>
 </head>
 <body>
 <a class="saltar" href="#contenido">Saltar al laboratorio</a>
@@ -14,7 +14,11 @@
 <main id="contenido">
 <aside aria-label="Configuración del experimento">
 <h2>Experimento</h2>
+<label>Medio <select id="medio"><option value="convencional">Canal convencional</option><option value="acustico">Medio acuático · acústico</option><option value="optico" disabled>Medio acuático · óptico (P4, no disponible)</option></select></label>
+<p id="medioAviso" role="status" aria-live="polite">Canal convencional disponible.</p>
+<div id="modoConvencional">
 <label>Modo <select id="modo"><option value="didactico">Didáctico · una realización</option><option value="simulacion">Simulación · tres modulaciones</option><option value="investigacion">Investigación · condiciones comparables</option></select></label>
+</div>
 <form id="form">
 <label>Modulación <select id="formato"><option>QPSK</option><option>8-QAM</option><option>16-QAM</option></select></label>
 <label>Fuente <select id="fuente"><option value="manual">Bits manuales</option><option value="prbs">PRBS31</option></select></label>
@@ -48,13 +52,32 @@
 <button type="button" id="realizacion">Otra realización</button>
 <button type="button" id="ejemplo">Ejemplo seleccionado: desvanecimiento</button>
 </form>
+<section id="panelAcustico" hidden aria-labelledby="tituloAcustico">
+<h2 id="tituloAcustico">Configuración acústica · P1</h2>
+<p>Configura parámetros sintéticos y modelos escalares. P1 no simula propagación acústica, forma de onda, recepción ni BER.</p>
+<label>Perfil sintético <select id="perfilAcustico"><option value="rio">Río</option><option value="lago">Lago</option><option value="mar-costero">Mar costero</option><option value="oceano-profundo">Océano profundo</option><option value="estuario">Estuario</option><option value="personalizado">Personalizado</option></select></label>
+<p id="procedenciaAcustica" class="ayuda"></p>
+<label>Temperatura T [°C] <input id="acusticaT" type="number" step="any"></label>
+<label>Salinidad S [ppt] <input id="acusticaS" type="number" step="any"></label>
+<label>pH <input id="acusticaPH" type="number" step="any"></label>
+<label>Profundidad total H [m] <input id="acusticaH" type="number" step="any"></label>
+<label>Separación horizontal R [m] <input id="acusticaR" type="number" step="any"></label>
+<label>Profundidad TX zTX [m] <input id="acusticaZtx" type="number" step="any"></label>
+<label>Profundidad RX zRX [m] <input id="acusticaZrx" type="number" step="any"></label>
+<label>Frecuencia central f [kHz] <input id="acusticaFrecuencia" type="number" step="any"></label>
+<p id="estadoAplicadaAcustica" class="ayuda" role="status" aria-live="polite"></p>
+<p id="limitesAcusticos" class="ayuda">P1: T 0–35 °C; S 0–45 ppt; 0 &lt; zTX,zRX &lt; H; 0.1–1000 kHz. Para S ≥ 5 ppt, pH 7.7–8.3. Ningún campo genera un canal ni BER.</p>
+<details><summary>Parámetros reservados para etapas futuras</summary><p>Densidad, propiedades del fondo, oleaje, movimiento/corriente, trayectorias, retardo, ruido, fading, Doppler y diversidad son configuración futura; no intervienen en cálculos P1.</p></details>
+<div class="acciones"><button type="button" id="aplicarAcustico">Aplicar configuración</button><button type="button" id="restablecerAcustico">Restablecer perfil base</button></div>
+<p id="avisoAcustico" role="status" aria-live="polite"></p>
+</section>
 <p id="aviso" role="status" aria-live="polite"></p>
 <details><summary>¿Dónde interviene la diversidad?</summary>
 <label>Recorrido conceptual <select id="conceptual"><option value="">Ver técnica numérica actual</option><option value="temporal">Temporal</option><option value="frecuencial">Frecuencial</option><option value="polarizacion">Polarización</option><option value="trayectoria">Trayectoria · RAKE</option><option value="cooperativa">Cooperativa</option></select></label>
 <div id="mapa"></div>
 </details>
 </aside>
-<article>
+<article id="experimentoConvencional">
 <section id="recorrido" aria-labelledby="tituloCadena"><h2 id="tituloCadena">Cadena navegable</h2>
 <p id="identidad"></p><div id="topologia"></div><nav id="cadena" aria-label="18 etapas del enlace"></nav>
 <p class="referencia">Fuente ┄ bits útiles de referencia ┄→ Evaluador solamente. El detector nunca recibe la referencia.</p>
