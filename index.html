@@ -5,7 +5,9 @@
 <title>HERMES 62861 · Laboratorio de comunicaciones</title>
 <link rel="stylesheet" href="estilo.css">
 <script defer src="motor.js"></script><script defer src="motor-numerico.js"></script>
-<script defer src="docente.js"></script><script defer src="grafico.js"></script><script defer src="geometria-acuatica.js"></script><script defer src="medio-acuatico.js"></script><script defer src="fisica-acustica.js"></script><script defer src="graficas-acusticas.js"></script><script defer src="canal-acustico.js"></script><script defer src="interfaz-acuatica.js"></script><script defer src="interfaz.js"></script>
+<script defer src="importacion-acuatica.js"></script><script defer src="interfaz-importacion.js"></script>
+<script defer src="enlace-optico.js"></script><script defer src="interfaz-optica.js"></script>
+<script defer src="docente.js"></script><script defer src="grafico.js"></script><script defer src="geometria-acuatica.js"></script><script defer src="medio-acuatico.js"></script><script defer src="fisica-acustica.js"></script><script defer src="graficas-acusticas.js"></script><script defer src="canal-acustico.js"></script><script defer src="perturbaciones-acusticas.js"></script><script defer src="receptor-acustico.js"></script><script defer src="combinacion-acustica.js"></script><script defer src="enlace-acustico-muestras.js"></script><script defer src="barrido-acustico.js"></script><script defer src="interfaz-acuatica.js"></script><script defer src="interfaz.js"></script>
 </head>
 <body>
 <a class="saltar" href="#contenido">Saltar al laboratorio</a>
@@ -14,7 +16,7 @@
 <main id="contenido">
 <aside aria-label="Configuración del experimento">
 <h2>Experimento</h2>
-<label>Medio <select id="medio"><option value="convencional">Canal convencional</option><option value="acustico">Medio acuático · acústico</option><option value="optico" disabled>Medio acuático · óptico (P4, no disponible)</option></select></label>
+<label>Medio <select id="medio"><option value="convencional">Canal convencional</option><option value="acustico">Medio acuático · acústico</option><option value="optico">Medio acuático · óptico</option></select></label>
 <p id="medioAviso" role="status" aria-live="polite">Canal convencional disponible.</p>
 <div id="modoConvencional">
 <label>Modo <select id="modo"><option value="didactico">Didáctico · una realización</option><option value="simulacion">Simulación · tres modulaciones</option><option value="investigacion">Investigación · condiciones comparables</option></select></label>
@@ -103,6 +105,56 @@
 <p id="estadoRutasAcusticas" class="ayuda" role="status" aria-live="polite">Aplique una configuración P1 válida para calcular rutas.</p>
 <div id="diagramaRutasAcusticas" class="grafica-svg" aria-label="Diagrama calculado de rutas acústicas"></div>
 <div id="datosRutasAcusticas"><p>Los datos accesibles de rutas aparecerán después de un cálculo válido.</p></div>
+<section id="panelCadenaMuestras" aria-labelledby="tituloCadenaMuestras">
+<h4 id="tituloCadenaMuestras">P3-01/02 · Enlace acústico SISO a ritmo de muestra</h4>
+<p>Paquetes independientes: QAM Gray → RRC TX → rutas P2 → perturbaciones opcionales → RRC RX. El receptor SISO opcional añade comparación y métricas; no aplica diversidad.</p>
+<label>Bits completos <input id="bitsCadenaAcustica" type="text" inputmode="numeric" pattern="[01]+" value="00011011"></label>
+<label>QAM Gray <select id="formatoCadenaAcustica"><option value="QPSK">QPSK</option><option value="8-QAM">8-QAM</option><option value="16-QAM">16-QAM</option></select></label>
+<label>Rs [símbolos/s] <input id="RsCadenaAcustica" type="number" min="1" step="any" value="1000"></label>
+<label>sps [muestras/símbolo] <input id="spsCadenaAcustica" type="number" min="2" max="32" step="1" value="8"></label>
+<label>RRC β <input id="betaCadenaAcustica" type="number" min="0" max="1" step="any" value="0.35"></label>
+<label>RRC span [símbolos] <input id="spanCadenaAcustica" type="number" min="2" max="12" step="1" value="10"></label>
+<details><summary>P3-02 · Desvanecimiento, Doppler y ruido</summary>
+<p>Supuestos sintéticos. Con desvanecimiento y ruido desactivados y velocidad radial cero se conserva P3-01. La potencia de ruido es relativa en I/Q, no un nivel acústico calibrado.</p>
+<label>Desvanecimiento <select id="fadingCadenaAcustica"><option value="none">Sin desvanecimiento</option><option value="rayleigh">Rayleigh</option><option value="rician">Rician</option></select></label>
+<label>K lineal (solo Rician) <input id="kCadenaAcustica" type="number" min="0" step="any" value="4"></label>
+<label>ρ AR(1) por muestra [0, 1) <input id="rhoCadenaAcustica" type="number" min="0" step="any" value="0"></label>
+<label>Velocidad radial [m/s], positiva al acercarse <input id="velocidadCadenaAcustica" type="number" step="any" value="0"></label>
+<label>Ruido en el receptor <select id="ruidoCadenaAcustica"><option value="none">Sin ruido</option><option value="awgn">AWGN</option><option value="wenz">Perfil relativo tipo Wenz</option></select></label>
+<label>Potencia compleja de ruido por muestra [I/Q relativas²] <input id="potenciaRuidoCadenaAcustica" type="number" min="0" max="1000000" step="any" value="0.01"></label>
+<label>Actividad de tráfico [0–1] (Wenz) <input id="traficoCadenaAcustica" type="number" min="0" max="1" step="any" value="0.5"></label>
+<label>Viento [m/s] (Wenz) <input id="vientoCadenaAcustica" type="number" min="0" max="30" step="any" value="0"></label>
+<label>Semilla del paquete <input id="semillaCadenaAcustica" type="number" min="0" max="4294967295" step="1" value="42"></label>
+</details>
+<fieldset><legend>Geometría de recepción SIMO · P5-01</legend>
+<label>Número de receptores <select id="numeroReceptoresAcusticos"><option value="1">1 (SISO)</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
+<label>Profundidad RX2 z [m] <input id="profundidadRx2Acustica" type="number" min="0" step="any" value="2.5"></label>
+<label>Profundidad RX3 z [m] <input id="profundidadRx3Acustica" type="number" min="0" step="any" value="3"></label>
+<label>Profundidad RX4 z [m] <input id="profundidadRx4Acustica" type="number" min="0" step="any" value="3.5"></label>
+<label>Correlación espacial sintética ρs [0, 1] <input id="rhoEspacialAcustica" type="number" min="0" max="1" step="any" value="0"></label>
+<p class="ayuda">RX1 usa la geometría P1 aplicada. Cada receptor adicional usa R y su profundidad propia para calcular rutas y transferencia P2. ρs no se infiere de la separación; el ruido RX sigue siendo independiente. P5-01 conserva cada rama por separado y no combina.</p>
+</fieldset>
+<label>Receptor por rama (sin combinación) <select id="receptorCadenaAcustica" aria-describedby="ayudaReceptorAcustico">
+<option value="desactivado">Desactivado: forma de onda</option><option value="perfecta">CSI perfecta de modelo (canal variable: solo diagnóstico directo)</option><option value="pilotos">CSI estimada con dos pilotos (canal estático)</option>
+</select></label>
+<label>Combinación P5-02 <select id="combinarCadenaAcustica"><option value="sin">Sin combinación</option><option value="comparar">SC/EGC/MRC compensados y ecualización conjunta (máx. 16 símbolos)</option></select></label>
+<p id="ayudaReceptorAcustico" class="ayuda">Sincronía asistida: se conocen el primer arribo y el Doppler del modelo; no se estiman a partir de la carga útil.</p>
+<div class="acciones"><button type="button" id="calcularCadenaMuestras">Ejecutar paquete independiente</button> <button type="button" id="cancelarCadenaMuestras" disabled>Cancelar paquete</button> <button type="button" id="exportarReceptorAcustico" disabled>Exportar receptor (JSON)</button></div>
+<p id="estadoCadenaMuestras" class="ayuda" role="status" aria-live="polite">Calcule primero rutas válidas P2 y luego ejecute el paquete.</p>
+<div id="diagramaCadenaMuestras" class="grafica-svg" aria-label="Waveform I/Q a ritmo de muestra y constelación recibida"></div>
+<details><summary>P5-03 · Barrido L frente a L−1 a energía TX fija</summary>
+<p>Requiere 2–4 RX y CSI estática; máximo 16 símbolos, 4 potencias y 4 réplicas. Semillas apareadas, sin calibración ni extrapolación de BER. El coste estimado se muestra antes de calcular; plazo máximo de 30 s.</p>
+<label>Potencias AWGN por muestra [I/Q relativas²], separadas por comas <input id="potenciasBarridoAcustico" value="0,0.01,0.1" type="text"></label>
+<label>Réplicas independientes por semilla <input id="replicasBarridoAcustico" value="2" type="number" min="1" max="4"></label>
+<button id="iniciarBarridoAcustico" type="button">Calcular comparación L/L−1</button>
+<button id="cancelarBarridoAcustico" type="button" disabled>Cancelar barrido</button>
+<p id="estadoBarridoAcustico" role="status" aria-live="polite">No hay barrido acústico aplicado.</p>
+<div id="graficaBarridoAcustico"></div>
+<label>Snapshot y resultados completos (JSON) <textarea id="jsonBarridoAcustico" rows="6" readonly></textarea></label>
+<label>Contadores e incertidumbre descriptiva (CSV) <textarea id="csvBarridoAcustico" rows="4" readonly></textarea></label>
+</details>
+<div id="datosCadenaMuestras"><p>La forma de onda, IQ, pulso, líneas de tiempo y guardas aparecerán tras ejecutar el paquete.</p></div>
+</section>
 </section>
 <div class="graficas-acusticas">
 <label>Variable del eje x para c <select id="ejeVelocidadAcustica"><option value="T">Temperatura T [°C]</option><option value="S">Salinidad S [ppt]</option><option value="z">Profundidad representativa z [m]</option></select></label>
@@ -110,8 +162,8 @@
 <figure><figcaption>Velocidad del sonido · Coppens</figcaption><div id="graficaVelocidadAcustica" class="grafica-svg" aria-label="Gráfica calculada de velocidad del sonido"></div><details><summary>Datos accesibles de c</summary><div id="datosGraficaVelocidad">Aplique una configuración válida para ver los datos.</div></details></figure>
 <figure><figcaption>Absorción escalar · Ainslie–McColm o αW aproximada</figcaption><div id="graficaAbsorcionAcustica" class="grafica-svg" aria-label="Gráfica calculada de absorción"></div><details><summary>Datos accesibles de α</summary><div id="datosGraficaAbsorcion">Aplique una configuración válida para ver los datos.</div></details></figure>
 </div>
-<p id="limitesAcusticos" class="ayuda">P1 conserva modelos escalares; P2 calcula rutas, pérdidas deterministas, reflexión y retardo fraccionario. No incluye ruido, fading ni BER.</p>
-<details><summary>Parámetros reservados para etapas futuras</summary><p>Los parámetros de densidad y fondo no intervienen en cálculos P1; P2-01 usa densidad de reflexión y propiedades representativas del fondo como parámetros explícitos. Oleaje, movimiento/corriente, ruido, fading, Doppler y diversidad siguen siendo fases futuras.</p></details>
+<p id="limitesAcusticos" class="ayuda">P1 aplica modelos escalares, P2 calcula rutas deterministas y P3 admite perturbaciones sintéticas. No se calculan métricas de error ni se calibra el ruido.</p>
+<details><summary>Supuestos y límites</summary><p>Los parámetros de densidad y fondo no intervienen en cálculos P1; P2 usa densidad de reflexión y propiedades representativas del fondo. P3 no infiere movimiento a partir de corrientes ni modela oleaje o diversidad.</p></details>
 <div class="acciones"><button type="button" id="aplicarAcustico">Aplicar configuración</button><button type="button" id="restablecerAcustico">Restablecer perfil base</button></div>
 <p id="avisoAcustico" role="status" aria-live="polite"></p>
 </section>
@@ -150,6 +202,63 @@
 <section aria-labelledby="tituloExportar"><h2 id="tituloExportar">Guardar evidencia</h2><p>JSON contiene configuración, semilla, versión y conteos. CSV incluye metadatos reproducibles y tabla. SVG conserva la gráfica, sin simular consumo de FPGA.</p>
 <div class="acciones"><button id="exportarJSON">Exportar JSON</button><button id="exportarCSV">Exportar CSV</button><button id="exportarSVG">Exportar gráfico SVG</button></div></section>
 </article>
+<article id="panelOptico" hidden aria-labelledby="tituloOptico">
+<section>
+<h2 id="tituloOptico">Enlace óptico · OOK NRZ IM/DD</h2>
+<p>Haz directo uniforme y apertura centrada; sin dispersión múltiple ni luz ambiente. Escenario sintético, sin metadatos de medición.</p>
+<fieldset><legend>Medio óptico</legend>
+<div class="rejilla">
+<label>Perfil de agua <select id="perfilOptico" aria-describedby="procedenciaOptica"></select></label>
+<label>Longitud de onda λ [nm] <input id="lambdaOptica" type="number" step="any" aria-describedby="ayudaEspectralOptica"></label>
+<label>Absorción a [m⁻¹] <input id="aOptica" type="number" step="any" min="0"></label>
+<label>Dispersión b [m⁻¹] <input id="bOptica" type="number" step="any" min="0"></label>
+<label>Distancia [m] <input id="distanciaOptica" type="number" step="any" min="0"></label>
+<label>Índice de refracción <input id="indiceOptico" type="number" step="any" min="1" max="10"></label>
+</div>
+<p id="procedenciaOptica" class="ayuda"></p>
+<p id="ayudaEspectralOptica" class="ayuda">Los presets solo valen a 532 nm. Al cambiar λ, indique ambos coeficientes propios para la nueva longitud de onda.</p>
+</fieldset>
+<fieldset><legend>Haz y receptor</legend><div class="rejilla">
+<label>Radio inicial [m] <input id="radioOptico" type="number" step="any"></label>
+<label>Semiángulo de divergencia [°] <input id="divergenciaOptica" type="number" step="any" min="0"></label>
+<label>Área de apertura RX [m²] <input id="aperturaOptica" type="number" step="any" min="0"></label>
+<label>Alineación [0–1] <input id="alineacionOptica" type="number" step="any" min="0" max="1"></label>
+<label>Incidencia respecto al eje RX [°] <input id="incidenciaOptica" type="number" step="any" min="0" max="90"></label>
+<label>Semiángulo del campo de visión (FOV) [°] <input id="fovOptico" type="number" step="any" min="0" max="90"></label>
+<label>Potencia TX del nivel 1 [W] <input id="potenciaOptica" type="number" step="any" min="0"></label>
+<label>Responsividad [A/W] <input id="responsividadOptica" type="number" step="any" min="0"></label>
+</div></fieldset>
+<fieldset><legend>Realización OOK</legend><div class="rejilla">
+<label>Bits manuales (1–4096) <input id="bitsOpticos" maxlength="4096" pattern="[01]+" autocomplete="off"></label>
+<label>Tasa [bit/s] <input id="tasaOptica" type="number" step="any" min="1"></label>
+<label>Varianza eléctrica por observación [A²] (0 = sin ruido) <input id="varianzaOptica" type="number" step="any" min="0"></label>
+<label>Semilla (solo con ruido) <input id="semillaOptica" type="number" min="0" max="4294967295" step="1"></label>
+</div></fieldset>
+<button type="button" id="aplicarOptico">Aplicar y calcular enlace</button>
+<p id="avisoOptico" role="status">No hay configuración óptica aplicada.</p>
+</section>
+<section aria-labelledby="tituloResultadosOpticos">
+<h2 id="tituloResultadosOpticos">Último resultado óptico aplicado</h2>
+<p id="resumenOptico">Aplique el borrador para observar el enlace.</p>
+<div class="tablaDesplazable" id="observacionesOpticas"></div>
+<div class="tablaDesplazable" id="histogramaOptico"></div>
+</section>
+</article>
+<details id="panelImportacion">
+<summary>P6 · Importación acústica offline y sonda de respuesta</summary>
+<p>Canal estático importado independiente de P1/P2/P3: sus ganancias complejas se aplican directamente, sin pérdidas ni fase duplicadas. La sonda inicial es sintética; no demuestra calibración ni BER. <a href="docs/importacion-acuatica-p6.md">Esquema JSON/CSV, ejemplo y límites</a>.</p>
+<label>Formato <select id="formatoImportacion"><option value="json">JSON v1</option><option value="csv">CSV v1 con metadatos</option></select></label>
+<label>Archivo local (máximo 2 MiB) <input id="archivoImportacion" type="file" accept=".json,.csv,text/plain,application/json,text/csv"></label>
+<label>Documento de rutas y metadatos <textarea id="textoImportacion" rows="8" spellcheck="false" aria-describedby="estadoImportacion"></textarea></label>
+<label>Sonda compleja [I,Q], 1–256 muestras <textarea id="sondaImportacion" rows="2" spellcheck="false">[[1,0],[0,0]]</textarea></label>
+<button type="button" id="aplicarImportacion">Importar y aplicar sonda</button>
+<button type="button" id="exportarImportacion" disabled>Actualizar JSON del snapshot aplicado</button>
+<p id="estadoImportacion" role="status" aria-live="polite">No hay datos externos aplicados.</p>
+<p id="resumenImportacion"></p>
+<pre id="datosImportacion" aria-label="Salida compleja de la sonda y tiempo físico"></pre>
+<label>Snapshot aplicado completo (JSON) <textarea id="resultadoImportacion" rows="6" readonly spellcheck="false"></textarea></label>
+<label>Rutas aplicadas y metadatos (CSV v1) <textarea id="csvImportacion" rows="4" readonly spellcheck="false"></textarea></label>
+</details>
 </main>
 <footer>Prototipo educativo. Comparar a energía total TX fija no equivale a comparar costo de hardware. <a href="README.md">Convenciones, pruebas y límites</a>.</footer>
 </body></html>

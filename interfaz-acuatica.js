@@ -1,4 +1,4 @@
-// Orquestación de configuración acústica P1 y geometría/reflexión P2-01.
+// Orquestación de configuración, rutas y paquetes acústicos.
 const InterfazAcuatica = (() => {
   'use strict';
   const CAMPOS_CONVENCIONALES=['modo','formato','fuente','bits','longitud','semilla','canal','snr','eje','tecnica','ramas','rho','kdb','kzero','coherencia','csi','pilotos','taps','fir','retardo','sps','beta','span'];
@@ -6,7 +6,34 @@ const InterfazAcuatica = (() => {
   let gesto=null,escalaRPresentacion=null;
   let estado=null,aplicacion=null;
   let configuracionRutas=CanalAcustico.configuracionInicial(),configuracionRutasAplicada=null,resultadoRutas=null,snapshotRutas=null;
+  const CAMPOS_TRANSFERENCIA={mode:'modoTransferenciaAcustica',frequencyHz:'frecuenciaTransferenciaAcustica',
+    referenceDistance_m:'referenciaTransferenciaAcustica',spreadingExponent:'exponenteTransferenciaAcustica'};
+  const CAMPOS_PAQUETE={bits:'bitsCadenaAcustica',format:'formatoCadenaAcustica',Rs:'RsCadenaAcustica',
+    sps:'spsCadenaAcustica',beta:'betaCadenaAcustica',span:'spanCadenaAcustica'};
+  const CAMPOS_RAMA={count:'numeroReceptoresAcusticos',spatialCorrelation:'rhoEspacialAcustica',
+    zRX2:'profundidadRx2Acustica',zRX3:'profundidadRx3Acustica',zRX4:'profundidadRx4Acustica'};
+  const CAMPOS_PERTURBACIONES={fading:'fadingCadenaAcustica',k:'kCadenaAcustica',rho:'rhoCadenaAcustica',
+    velocity:'velocidadCadenaAcustica',noise:'ruidoCadenaAcustica',power:'potenciaRuidoCadenaAcustica',
+    shipping:'traficoCadenaAcustica',wind:'vientoCadenaAcustica',seed:'semillaCadenaAcustica'};
+  const LOTE_FILAS_PAQUETE=32;
+  let transferenciaAplicada=null,ejecucionPaquete=null,paquetePublicado=null;
+  let ejecucionBarrido=null,barridoPublicado=null;
   const $=id=>document.getElementById(id);
+  const iguales=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  function leerCampos(campos,textos){
+    return Object.fromEntries(Object.entries(campos).map(([campo,id])=>{
+      const valor=$(id).value;
+      return [campo,textos.includes(campo)?valor:valor===''?NaN:Number(valor)];
+    }));
+  }
+  const leerTransferencia=()=>leerCampos(CAMPOS_TRANSFERENCIA,['mode']);
+  function leerPaquete(){
+    const receptor=$('receptorCadenaAcustica').value;
+    return {...leerCampos(CAMPOS_PAQUETE,['bits','format']),
+      receptores:leerCampos(CAMPOS_RAMA,[]),combinar:$('combinarCadenaAcustica').value==='comparar',
+      perturbaciones:{...leerCampos(CAMPOS_PERTURBACIONES,['fading','noise']),soundSpeed:resultadoRutas.c_mps},
+      ...(receptor&&receptor!=='desactivado'?{receptor}:{})};
+  }
   function capturarConvencional(){
     const snapshot={};
     for(const id of CAMPOS_CONVENCIONALES){const elemento=$(id);snapshot[id]=elemento.type==='checkbox'?{checked:elemento.checked}:String(elemento.value);}
@@ -78,13 +105,23 @@ const InterfazAcuatica = (() => {
     return {p1:JSON.parse(JSON.stringify(estado.acustico.borrador.valores)),config:JSON.parse(JSON.stringify(configuracionRutas))};
   }
   function actualizarEstadoRutas(){
+    actualizarEstadoPaquete();
     if(!resultadoRutas||!snapshotRutas){$('estadoRutasAcusticas').textContent=estado.acustico.aplicada
       ?'Rutas P2-01 aún no calculadas; use la configuración P1 aplicada.':'Aplique una configuración P1 válida antes de calcular rutas.';return;}
-    const actual=snapshotRutaActual();
-    const stale=!actual||JSON.stringify(actual)!==JSON.stringify(snapshotRutas);
-    $('estadoRutasAcusticas').textContent=stale
+    $('estadoRutasAcusticas').textContent=!rutasVigentes()
       ?'Rutas de la última configuración aplicada; el borrador P1/P2 está obsoleto hasta un cálculo válido. Se conserva el último resultado.'
       :'Rutas calculadas desde la configuración aplicada P1+P2; transferencia P2-02 sin ruido, fading ni BER.';
+  }
+  function prepararTransferencia(rutas,p1,controles){
+    const {mode,frequencyHz}=controles;
+    const absorptionAt=f=>FisicaAcustica.absorcionAcuatica({T:p1.T,S:p1.S,pH:p1.pH,
+      z_m:(p1.zTX+p1.zRX)/2,f_kHz:f/1000}).alpha_total_db_km;
+    try{
+      const frequenciesHz=[frequencyHz/2,frequencyHz,frequencyHz*2];
+      const opciones=mode==='narrowband'?{...controles,absorption_db_km:absorptionAt(frequencyHz)}:
+        {...controles,frequenciesHz,absorptionByFrequency_db_km:frequenciesHz.map(absorptionAt)};
+      return {opciones,resultado:CanalAcustico.calcularTransferencia(rutas,opciones)};
+    }catch(error){return {opciones:controles,resultado:{ok:false,error:error.message}};}
   }
   function renderRutasCalculadas(){
     if(!resultadoRutas||!snapshotRutas)return;
@@ -105,19 +142,255 @@ const InterfazAcuatica = (() => {
       return `<tr><th scope="row">${sequence}</th><td>${route.distancia_m.toPrecision(8)} m</td><td>${angle}</td><td>${route.retrasoAbsoluto_s.toPrecision(8)} s</td><td>${route.retrasoRelativo_s.toPrecision(8)} s</td><td>${gamma}</td><td>${gammaPower}; fase ${gammaPhase} rad</td><td>${points}; ${interfaces}</td></tr>`;
     }).join('');
     const c=geometry.c_mps;
-    const mode=$('modoTransferenciaAcustica').value,frequencyHz=Number($('frecuenciaTransferenciaAcustica').value);
-    const referenceDistance_m=Number($('referenciaTransferenciaAcustica').value),spreadingExponent=Number($('exponenteTransferenciaAcustica').value);
-    const transferP1=snapshotRutas.p1,absorptionAt=f=>FisicaAcustica.absorcionAcuatica({T:transferP1.T,S:transferP1.S,pH:transferP1.pH,z_m:(transferP1.zTX+transferP1.zRX)/2,f_kHz:f/1000}).alpha_total_db_km;
-    let transfer;
-    try {transfer=mode==='narrowband'
-      ?CanalAcustico.calcularTransferencia(resultadoRutas.rutas,{mode,frequencyHz,absorption_db_km:absorptionAt(frequencyHz),referenceDistance_m,spreadingExponent})
-      :CanalAcustico.calcularTransferencia(resultadoRutas.rutas,{mode,frequenciesHz:[frequencyHz/2,frequencyHz,frequencyHz*2],absorptionByFrequency_db_km:[frequencyHz/2,frequencyHz,frequencyHz*2].map(absorptionAt),referenceDistance_m,spreadingExponent});
-    } catch {transfer={ok:false};}
+    const {opciones:{mode,frequencyHz,referenceDistance_m,spreadingExponent},resultado:transfer}=transferenciaAplicada;
+    const transferP1=snapshotRutas.p1;
     const transferRows=transfer.ok?transfer.routes.map(route=>mode==='narrowband'
       ?`${route.id}: absorción ${route.absorptionLoss_db.toFixed(6)} dB; spreading ${route.spreadingLoss_db.toFixed(6)} dB; reflexión ${route.reflectionLoss_db===null?'cero':route.reflectionLoss_db.toFixed(6)+' dB'}; total ${route.totalLoss_db===null?'cero':route.totalLoss_db.toFixed(6)+' dB'}; |H|=${route.pressureAmplitude.toExponential(6)}`
       :`${route.id}: `+route.frequencyResponse.map(bin=>`${bin.frequencyHz} Hz |H|=${bin.pressureAmplitude.toExponential(6)}; absorción=${bin.absorptionLoss_db.toFixed(4)} dB; spreading=${bin.spreadingLoss_db.toFixed(4)} dB`).join(' · ')).join('<br>'):'Transferencia no calculable: revise modo, frecuencia, d_ref, k y configuración P1 aplicada.';
     $('datosRutasAcusticas').innerHTML=`<p>Convención: ${resultadoRutas.convencion}. c=${c.toPrecision(8)} m/s; τ=d/c; Γ conserva solo fase de reflexión; exp(−j2πfτ) se aplica una sola vez. Modo ${mode}; frecuencia ${frequencyHz} Hz; d_ref=${referenceDistance_m} m; k=${spreadingExponent}. Absorción [dB/km] usa ${transferP1.T} °C, ${transferP1.S} ppt, pH ${transferP1.pH}, z representativa ${(transferP1.zTX+transferP1.zRX)/2} m. Broadband muestra H_i(f) por ruta y no realiza convolución circular ni waveform. Sin ruido/fading/BER.</p><p>${transferRows}</p><table><caption>Rutas de imagen acústicas calculadas</caption><thead><tr><th scope="col">Camino y fronteras</th><th scope="col">Longitud</th><th scope="col">Ángulo desde normal</th><th scope="col">Retardo absoluto</th><th scope="col">Retardo relativo a primera llegada</th><th scope="col">Γ total</th><th scope="col">|Γ total|² y fase</th><th scope="col">Puntos y Γ por interfaz</th></tr></thead><tbody>${rows}</tbody></table>`;
     actualizarEstadoRutas();
+  }
+  function* prepararFilas(items,formatear){
+    const filas=[];
+    for(let i=0;i<items.length;i++){
+      filas.push(formatear(items[i],i));
+      if((i+1)%LOTE_FILAS_PAQUETE===0)yield;
+    }
+    return filas.join('');
+  }
+  function* renderCadenaMuestras(resultado){
+    const muestra=resultado.waveform.slice(0,512),max=Math.max(1e-12,...muestra.flatMap(item=>[Math.abs(item.re),Math.abs(item.im)]));
+    const x=i=>24+i*572/Math.max(1,muestra.length-1),y=v=>90-v*66/max;
+    const waveI=muestra.map((item,index)=>`${x(index).toFixed(2)},${y(item.re).toFixed(2)}`).join(' ');
+    const waveQ=muestra.map((item,index)=>`${x(index).toFixed(2)},${y(item.im).toFixed(2)}`).join(' ');
+    const iq=yield* prepararFilas(resultado.iq,item=>`<circle cx="${(520+item.re*60).toFixed(2)}" cy="${(90-item.im*60).toFixed(2)}" r="4" fill="#b54708"><title>Símbolo ${item.symbolIndex+1}: I=${item.re.toPrecision(6)}, Q=${item.im.toPrecision(6)}</title></circle>`);
+    const diagrama=`<svg viewBox="0 0 640 190" role="img" aria-label="Forma de onda I/Q a ritmo de muestra y constelación recibida"><title>Forma de onda I/Q y símbolos recibidos por P3</title><line x1="24" y1="90" x2="596" y2="90" stroke="#667085"/><polyline points="${waveI}" fill="none" stroke="#087e8b" stroke-width="2"/><polyline points="${waveQ}" fill="none" stroke="#7f56d9" stroke-width="2" stroke-dasharray="4 3"/><text x="26" y="18">I</text><text x="48" y="18">Q</text><text x="430" y="18">Rx IQ</text><line x1="480" y1="24" x2="480" y2="164" stroke="#667085"/><line x1="410" y1="94" x2="550" y2="94" stroke="#667085"/>${iq}</svg>`;
+    const routes=resultado.effectiveRoutes.map(route=>`<tr><th scope="row">${route.id}</th><td>${route.delaySeconds.toPrecision(8)} s</td><td>${route.delaySamples.toPrecision(8)} samples</td><td>${route.relativeDelaySeconds===null?'—':route.relativeDelaySeconds.toPrecision(8)+' s'}</td></tr>`).join('');
+    const ramas=resultado.branches?.map((branch,index)=>`<tr><th scope="row">${branch.receiverId||`RX${index+1}`}</th><td>${branch.effectiveRoutes.length}</td><td>${branch.effectiveRoutes[0].delaySeconds.toPrecision(8)} s</td><td>${branch.energy.tx.toPrecision(8)}</td></tr>`).join('')||'';
+    const k={QPSK:2,'8-QAM':3,'16-QAM':4}[resultado.format];
+    const complejo=([re,im])=>`${re.toPrecision(8)} ${im<0?'−':'+'} j${Math.abs(im).toPrecision(8)}`;
+    const symbols=yield* prepararFilas(resultado.rxSymbols,(symbol,index)=>`<tr><th scope="row">${index+1}</th><td>${resultado.timeline.symbolSeconds[index].toPrecision(8)} s</td><td>${complejo(resultado.txSymbols[index])}</td><td>${complejo(symbol)}</td><td>${resultado.bits.slice(index*k,(index+1)*k)} → ${resultado.bitsRx.slice(index*k,(index+1)*k)}</td></tr>`);
+    const pulse=yield* prepararFilas(resultado.pulse,(tap,index)=>`<tr><th scope="row">${index}</th><td>${tap.toPrecision(10)}</td></tr>`);
+    const samples=yield* prepararFilas(resultado.waveform.slice(0,128),item=>`<tr><th scope="row">${item.sampleIndex}</th><td>${item.timeSeconds.toPrecision(9)} s</td><td>${item.re.toPrecision(8)}</td><td>${item.im.toPrecision(8)}</td></tr>`);
+    const datos=`<p>QAM=${resultado.format}; Rs=${resultado.Rs} símbolos/s; sps=${resultado.sps}; Fs=${resultado.Fs} muestras/s. RRC TX y RRC RX: β=${resultado.beta}, extensión=${resultado.span} símbolos, ${resultado.pulse.length} coeficientes; retardos de grupo TX/RX=${resultado.groupDelayTx_samples}/${resultado.groupDelayRx_samples} muestras.</p>
+      <p>Banda estrecha aplicada: fc=${resultado.frequencyHz} Hz, d_ref=${resultado.referenceDistance_m} m, k=${resultado.spreadingExponent}, α=${resultado.absorption_db_km.toPrecision(8)} dB/km. La decisión usa el primer arribo físico; se conservan los ecos relativos.</p>
+      <p>Paquete independiente sin memoria entre ejecuciones. Guardas: inicial=${resultado.guards.before}, TX=${resultado.guards.txAfter}, canal=${resultado.guards.channelAfter}, RX=${resultado.guards.rxAfter} muestras. Retardo físico sin redondear e interpolación lineal. Energía del paquete: TX=${resultado.energy.tx.toPrecision(8)}, símbolos RX=${resultado.energy.rxSymbols.toPrecision(8)}.</p>
+      ${resultado.branches?`<p>SIMO P5-01: ${resultado.branches.length} recepciones independientes, ρs=${resultado.spatialCorrelation}; presupuesto TX compartido y sin combinación.</p><table><caption>Geometría y energía TX por rama</caption><thead><tr><th>Receptor</th><th>Rutas</th><th>Primer retardo</th><th>Energía TX compartida</th></tr></thead><tbody>${ramas}</tbody></table>`:''}
+       ${resumenPerturbaciones(resultado.perturbaciones)}${renderCombinacion(resultado.combinacion)}
+       ${resultado.receptor?yield* renderReceptor(resultado.receptor,resultado.guards):''}
+      <p>Forma de onda I/Q TX a Fs (hasta 512 puntos en el gráfico y 128 de ${resultado.waveform.length} muestras en la tabla). Tiempo físico por muestra 1/Fs y reloj de símbolos 1/Rs. Retardos efectivos de rutas:</p>
+      <table><caption>Rutas acústicas muestreadas</caption><thead><tr><th>Ruta</th><th>Retardo físico</th><th>Retardo en Fs</th><th>Retardo relativo</th></tr></thead><tbody>${routes}</tbody></table>
+      <table><caption>Decisiones de QAM recibidas en centros de símbolo</caption><thead><tr><th>Símbolo</th><th>Tiempo de símbolo</th><th>TX</th><th>RX</th><th>Bits TX → RX</th></tr></thead><tbody>${symbols}</tbody></table>
+      <details><summary>Coeficientes RRC TX y RX (energía unitaria)</summary><table><caption>Conformación RRC TX y filtro adaptado RX</caption><thead><tr><th>Coeficiente</th><th>Valor</th></tr></thead><tbody>${pulse}</tbody></table></details>
+      <details><summary>Primeras muestras físicas TX</summary><table><caption>Forma de onda compleja a Fs</caption><thead><tr><th>n</th><th>t [s]</th><th>I</th><th>Q</th></tr></thead><tbody>${samples}</tbody></table></details>`;
+    return {diagrama,datos};
+  }
+  function* renderReceptor(r,guardas){
+    const fmt=v=>v==null?'—':v.toPrecision(6);
+    const par=z=>`${fmt(z[0])}, ${fmt(z[1])}`;
+    const cuenta=c=>`${c.errores}/${c.N} (${fmt(c.valor)})`;
+    const etiquetas={directo:'Directo (antes)',fir:'FIR regularizado',zf:'ZF de bloque',mmse:'MMSE lineal'};
+    const tabla=(titulo,cab,filas)=>`<h5>${titulo}</h5>${Grafico.tabla(cab,filas)}`;
+    const filas=Object.entries(r.metodos).map(([id,m])=>m.motivo?[etiquetas[id],'—','—','—','—','—','—',m.motivo]
+      :[etiquetas[id],cuenta(m.ber),cuenta(m.ser),fmt(m.evm),fmt(m.snr?.snrDb),fmt(m.snr?.sinrDb),fmt(m.snr?.ebN0Db),'Calculado']);
+    const {cir,frecuencia,tvir}=r.respuesta,{tasa,referencias:ref}=r;
+    const tvirFilas=[];
+    for(const item of tvir){
+      tvirFilas.push([item.muestra,fmt(item.segundos),par(item.ganancia)]);
+      if(tvirFilas.length%LOTE_FILAS_PAQUETE===0)yield;
+    }
+    return `<section aria-label="Comparación del receptor SISO"><h4>Comparación SISO sobre la misma carga útil</h4>
+      <p>Sincronía asistida: primer arribo ${fmt(r.sincronia.primero)} muestras; Doppler compensado ${fmt(r.sincronia.dopplerHz)} Hz antes del RRC RX.
+      CSI: ${r.csi?.modo==='perfecta'?'perfecta del modelo estático':r.csi?.modo==='pilotos'?'estimada con pilotos aislados':'no utilizada'}.</p>
+      ${Grafico.tabla(['Método','BER','SER','EVM RMS','SNR / Es/N₀ [dB]','SINR [dB]','Eb/N₀ [dB]','Estado'],filas)}
+      <p>Un cero observado no demuestra tasa nula; no se aplica un intervalo binomial a este paquete. SNR y SINR son referencias de potencia con AWGN; la SNR excluye ISI y Eb/N₀ no incluye overhead. —: no aplicable o no calculado.</p>
+      <p>Es nominal TX=${fmt(ref.esTx)}; Eb nominal TX=${fmt(ref.ebTx)}; varianza compleja de ruido por muestra=${fmt(ref.varianzaMuestra)} y en decisión AWGN=${fmt(ref.varianzaDecision)} (I/Q relativas²).</p>
+      <p>${tasa.simbolosUtiles} símbolos útiles, ${tasa.pilotos} pilotos, ${tasa.ceros} ceros explícitos (${fmt(100*tasa.overheadFraccion)} % de overhead por ranuras);
+      colas TX/canal/RX ${guardas.txAfter}/${guardas.channelAfter}/${guardas.rxAfter} muestras. Servicio ${fmt(tasa.segundos)} s; tasa útil ${fmt(tasa.bitsPorSegundo)} bit/s.</p>
+      ${r.entrenamiento.length?tabla('Pilotos transmitidos y observados',['Ranura','TX (I,Q)','RX central (I,Q)'],r.entrenamiento.map(p=>[p.slot,par(p.tx),par(p.observaciones[(p.observaciones.length-1)/2])])):''}
+      <details><summary>CIR, PDP, H(f) y diagnóstico temporal</summary>
+      ${tabla('CIR y PDP base (retardos absolutos)',['Muestra','Retardo [s]','h (I,Q)','|h|²'],cir.map(t=>[t.muestra,fmt(t.segundos),par(t.h),fmt(t.pdp)]))}
+      ${tabla('H(f) base en la banda ocupada',['f − fc [Hz]','H (I,Q)'],frecuencia.map(t=>[fmt(t.offsetHz),par(t.h)]))}
+      ${tvir.length?`<p>TVIR tras compensar Doppler: h[n,d] = g[n]·h[d]; centros útiles antes de RRC RX.</p>${tabla('Ganancia realizada',['Muestra','Tiempo [s]','g (I,Q)'],tvirFilas)}`:'<p>Canal base sin variación de fading.</p>'}
+      </details></section>`;
+  }
+  function renderCombinacion(combinacion){
+    if(!combinacion)return '';
+    const rows=Object.entries(combinacion.metodos).map(([name,r])=>[name.toUpperCase(),
+      r.motivo||`${r.ber.errores}/${r.ber.N}`,r.evm===undefined?'—':r.evm.toPrecision(6)]);
+    return `<section aria-label="Combinación tras compensación"><h4>Combinación tras compensación y ecualización conjunta</h4>
+      <p>${combinacion.hipotesis}. Comparación limitada a 16 símbolos útiles; un cero se reporta como 0/N, sin piso ni afirmación de ganancia poblacional.</p>
+      ${Grafico.tabla(['Método','Errores/N o no aplicabilidad','EVM RMS'],rows)}</section>`;
+  }
+  function resumenPerturbaciones(p){
+    if(!p)return '<p>Modo determinista P3-01, sin perturbaciones aplicadas.</p>';
+    const fading={none:'ninguno',rayleigh:`Rayleigh (ρ=${p.rho})`,rician:`Rician (K=${p.k} lineal, ρ=${p.rho})`};
+    const ruido={none:'ninguno',awgn:'AWGN',wenz:'tipo Wenz · perfil relativo, no calibrado'};
+    const doppler=p.dopplerHz?`${p.dopplerHz.toPrecision(8)} Hz (vr=${p.velocity} m/s, c=${p.soundSpeed.toPrecision(8)} m/s)`:'desactivado';
+    const potencia=p.power?`; varianza compleja teórica por muestra antes de RRC RX=${p.power} (I/Q relativas²)`:'';
+    const decision=p.varianzaPrimeraDecision===null?'':`; varianza AWGN en primera decisión interpolada=${p.varianzaPrimeraDecision.toPrecision(8)} (I/Q relativas²)`;
+    const color=p.bins?`; ${p.bins} bins, tráfico=${p.shipping}, viento=${p.wind} m/s`:'';
+    return `<p>P3-02 (${p.version}) · semilla ${p.seed} · desvanecimiento ${fading[p.fading]} · Doppler ${doppler} · ruido ${ruido[p.noise]}${potencia}${decision}${color}.</p>`;
+  }
+  function rutasVigentes(){
+    return snapshotRutas&&iguales(snapshotRutaActual(),snapshotRutas)
+      &&iguales(estado.acustico.aplicada.valores,snapshotRutas.p1)
+      &&iguales(leerTransferencia(),transferenciaAplicada.controles);
+  }
+  function paqueteVigente(paquete){
+    return rutasVigentes()&&paquete.origen===transferenciaAplicada
+      &&paquete.p1===estado.acustico.aplicada&&iguales(paquete.snapshot.p3,leerPaquete());
+  }
+  function mostrarEstadoPaquete(mensaje){
+    const obsoleto=Boolean(paquetePublicado&&!paqueteVigente(paquetePublicado));
+    if(aplicacion)aplicacion.enlaceAcustico=paquetePublicado
+      ?{snapshot:paquetePublicado.snapshot,resultado:paquetePublicado.resultado,obsoleto}:null;
+    $('cancelarCadenaMuestras').disabled=!ejecucionPaquete;
+    $('exportarReceptorAcustico').disabled=Boolean(estado.medioActivo!=='acustico'||ejecucionPaquete||obsoleto||!paquetePublicado?.resultado.receptor);
+    $('estadoCadenaMuestras').textContent=mensaje+(obsoleto?' · El resultado anterior está obsoleto.':'');
+  }
+  function exportarReceptor(){
+    if(!paquetePublicado?.resultado.receptor||!paqueteVigente(paquetePublicado)||ejecucionPaquete||estado.medioActivo!=='acustico')
+      throw Error('Resultado del receptor ausente, obsoleto o en cálculo.');
+    const {snapshot,resultado}=paquetePublicado;
+    return JSON.stringify({version:resultado.receptor.version,snapshot,resultado},null,2);
+  }
+  function descargarReceptor(){
+    let datos;
+    try{datos=exportarReceptor();}catch(error){mostrarEstadoPaquete(error.message);return;}
+    const url=URL.createObjectURL(new Blob([datos],{type:'application/json'}));
+    const enlace=document.createElement('a');
+    enlace.href=url;enlace.download='receptor-acustico.json';enlace.click();
+    setTimeout(()=>URL.revokeObjectURL(url),0);
+  }
+  function cancelarPaquete(mensaje='Cálculo del paquete cancelado.'){
+    if(!ejecucionPaquete)return;
+    const trabajo=ejecucionPaquete;ejecucionPaquete=null;
+    clearTimeout(trabajo.timer);
+    trabajo.tarea.return();
+    mostrarEstadoPaquete(mensaje);
+    trabajo.resolver(false);
+  }
+  function actualizarEstadoPaquete(){
+    invalidarBarrido();
+    if(ejecucionPaquete&&!paqueteVigente(ejecucionPaquete))cancelarPaquete('Paquete cancelado por cambios de configuración.');
+    else if(!ejecucionPaquete)mostrarEstadoPaquete(paquetePublicado?'Último paquete independiente calculado.':'Calcule primero rutas válidas P2 y luego ejecute el paquete.');
+  }
+  function prepararOpcionesPaquete(snapshot){
+    const p1=snapshot.p1.valores;
+    const count=snapshot.p3.receptores.count;
+    if(!Number.isInteger(count)||count<1||count>4)return {error:'Receptores: entero de 1 a 4.'};
+    const branches=count>1?[{id:'RX1',routes:snapshot.p2.rutas}]:undefined;
+    for(let index=2;index<=count;index++){
+      const zRX=snapshot.p3.receptores[`zRX${index}`];
+      if(!Number.isFinite(zRX)||zRX<=0||zRX>=p1.H)return {error:`La profundidad de RX${index} debe estar dentro de (0, H).`};
+      const geometry={H_m:p1.H,R_m:p1.R,zTX_m:p1.zTX,zRX_m:zRX,c_mps:snapshot.p2.c_mps};
+      const rutas=CanalAcustico.calcularRutas(geometry,snapshot.p2.config);
+      if(!rutas.ok)return {error:`No se pudo calcular la geometría de RX${index}: ${rutas.errores.join(', ')}.`};
+      branches.push({id:`RX${index}`,routes:rutas.rutas});
+    }
+    return {options:{...snapshot.p3,...snapshot.p2.transferencia,
+      routes:snapshot.p2.rutas,branches,spatialCorrelation:snapshot.p3.receptores.spatialCorrelation}};
+  }
+  function* calcularYPrepararPaquete(snapshot){
+    const prepared=prepararOpcionesPaquete(snapshot);
+    if(prepared.error)return {resultado:{ok:false,error:prepared.error}};
+    const resultado=yield* EnlaceAcusticoMuestras.crearTarea(prepared.options);
+    if(!resultado.ok)return {resultado};
+    yield 'Preparando la presentación del paquete…';
+    const vista=yield* renderCadenaMuestras(resultado);
+    return {resultado,vista};
+  }
+  function capturarPaquete(p1,opciones){
+    const p2={config:snapshotRutas.config,rutas:resultadoRutas.rutas,transferencia:opciones,
+      convencion:resultadoRutas.convencion,c_mps:resultadoRutas.c_mps};
+    return {...JSON.parse(JSON.stringify({p1,p2})),p3:leerPaquete()};
+  }
+  function calcularCadenaMuestrasDesdeUI(){
+    cancelarBarrido();
+    cancelarPaquete();
+    const rechazar=mensaje=>{mostrarEstadoPaquete(mensaje);return false;};
+    if(estado.medioActivo!=='acustico'||!snapshotRutas)return rechazar('Seleccione el medio acústico y calcule rutas válidas P2 antes del paquete P3-01.');
+    if(!rutasVigentes())return rechazar('El snapshot P2 está obsoleto: recalcule rutas antes de P3-01.');
+    const {opciones,resultado}=transferenciaAplicada;
+    if(!resultado.ok)return rechazar('P3-01 requiere una transferencia P2 válida.');
+    if(opciones.mode!=='narrowband')return rechazar('P3-01 no ejecuta banda ancha. Seleccione banda estrecha y recalcule P2.');
+    const p1=estado.acustico.aplicada;
+    const snapshot=capturarPaquete(p1,opciones);
+    const trabajo={snapshot,p1,origen:transferenciaAplicada,tarea:calcularYPrepararPaquete(snapshot)};
+    return new Promise(resolver=>{
+      trabajo.resolver=resolver;ejecucionPaquete=trabajo;
+      const avanzar=()=>{
+        if(ejecucionPaquete!==trabajo)return;
+        if(estado.medioActivo!=='acustico'||!paqueteVigente(trabajo))return cancelarPaquete('Paquete cancelado por cambios de configuración.');
+        const paso=trabajo.tarea.next();
+        if(!paso.done){
+          if(paso.value)mostrarEstadoPaquete(paso.value);
+          trabajo.timer=setTimeout(avanzar,0);
+          return;
+        }
+        ejecucionPaquete=null;
+        const {resultado,vista}=paso.value;
+        if(!resultado.ok){rechazar(resultado.error);resolver(false);return;}
+        $('diagramaCadenaMuestras').innerHTML=vista.diagrama;
+        $('datosCadenaMuestras').innerHTML=vista.datos;
+        paquetePublicado={snapshot,p1,origen:trabajo.origen,resultado};
+        mostrarEstadoPaquete(`Paquete independiente calculado · ${resultado.txSymbols.length} símbolos · Fs=${resultado.Fs} muestras/s.`);
+        resolver(true);
+      };
+      mostrarEstadoPaquete('Calculando el paquete por lotes…');
+      trabajo.timer=setTimeout(avanzar,0);
+    });
+  }
+  function leerBarrido(){
+    return {powers:$('potenciasBarridoAcustico').value.split(',').map(p=>p.trim()===''?NaN:Number(p)),
+      replicas:Number($('replicasBarridoAcustico').value)};
+  }
+  function cancelarBarrido(mensaje='Barrido cancelado; se conserva la última salida completa.'){
+    if(!ejecucionBarrido)return;
+    const job=ejecucionBarrido;ejecucionBarrido=null;clearTimeout(job.timer);job.tarea.return();
+    $('cancelarBarridoAcustico').disabled=true;$('estadoBarridoAcustico').textContent=mensaje;job.resolve(false);
+  }
+  function invalidarBarrido(){
+    cancelarBarrido('Barrido cancelado por cambios de configuración.');
+    if(barridoPublicado){barridoPublicado.obsoleto=true;$('estadoBarridoAcustico').textContent='Barrido anterior obsoleto; se conserva como historial, no es exportable como vigente.';}
+  }
+  function exportarBarrido(){
+    if(!barridoPublicado||barridoPublicado.obsoleto||ejecucionBarrido||estado.medioActivo!=='acustico'
+      ||!paqueteVigente(barridoPublicado)||!iguales(barridoPublicado.controles,leerBarrido()))return null;
+    return JSON.stringify({snapshot:barridoPublicado.snapshot,resultado:barridoPublicado.resultado},null,2);
+  }
+  function iniciarBarrido(){
+    cancelarBarrido();cancelarPaquete();
+    const fail=message=>{$('estadoBarridoAcustico').textContent=message;return false;};
+    if(estado.medioActivo!=='acustico'||!rutasVigentes()||!transferenciaAplicada?.resultado.ok)return fail('Aplique P1 y recalcule rutas P2 válidas antes del barrido.');
+    const p1=estado.acustico.aplicada,snapshot=capturarPaquete(p1,transferenciaAplicada.opciones);
+    const prepared=prepararOpcionesPaquete(snapshot);if(prepared.error)return fail(prepared.error);
+    const controles=leerBarrido(),options={base:prepared.options,...controles},coste=BarridoAcustico.validar(options);
+    if(typeof coste==='string')return fail(coste);
+    const job={p1,snapshot,controles,origen:transferenciaAplicada,tarea:BarridoAcustico.crearTarea(options),started:Date.now()};
+    $('estadoBarridoAcustico').textContent=`Estimación previa: ${coste.jobs} paquetes; hasta ${coste.maxSamplesEstimate} muestras por rama; ${coste.operaciones} operaciones estimadas, no coste FPGA. Plazo 30 s.`;
+    $('cancelarBarridoAcustico').disabled=false;
+    return new Promise(resolve=>{
+      job.resolve=resolve;ejecucionBarrido=job;
+      const avanzar=()=>{
+        if(ejecucionBarrido!==job)return;
+        if(estado.medioActivo!=='acustico'||!paqueteVigente(job)||!iguales(controles,leerBarrido()))return cancelarBarrido('Barrido cancelado por configuración obsoleta.');
+        if(Date.now()-job.started>30000)return cancelarBarrido('Plazo de 30 s agotado; barrido incompleto, sin publicación parcial.');
+        let paso;
+        for(let i=0;i<8;i++){paso=job.tarea.next();if(paso.done)break;}
+        if(!paso.done){job.timer=setTimeout(avanzar,0);return;}
+        ejecucionBarrido=null;$('cancelarBarridoAcustico').disabled=true;
+        if(!paso.value.ok){fail(paso.value.error);resolve(false);return;}
+        barridoPublicado={...job,resultado:paso.value,obsoleto:false};
+        $('jsonBarridoAcustico').value=exportarBarrido();
+        $('csvBarridoAcustico').value=BarridoAcustico.csv(paso.value);
+        $('graficaBarridoAcustico').innerHTML=BarridoAcustico.svg(paso.value);
+        $('estadoBarridoAcustico').textContent=`Barrido completo: ${paso.value.registros.length} paquetes apareados. ${paso.value.evidencia}`;
+        resolve(true);
+      };
+      job.timer=setTimeout(avanzar,0);
+    });
   }
   function calcularRutasDesdeUI(){
     const aplicada=estado.acustico.aplicada;
@@ -128,6 +401,8 @@ const InterfazAcuatica = (() => {
     if(!calculated.ok){$('estadoRutasAcusticas').textContent=`No se calcularon rutas; se conserva el resultado previo. Revise: ${calculated.errores.join(', ')}.`;return false;}
     configuracionRutas=candidate;configuracionRutasAplicada=JSON.parse(JSON.stringify(candidate));resultadoRutas=calculated;
     snapshotRutas={p1:JSON.parse(JSON.stringify(aplicada.valores)),config:JSON.parse(JSON.stringify(candidate))};
+    const controles=leerTransferencia();
+    transferenciaAplicada={controles,...prepararTransferencia(calculated.rutas,snapshotRutas.p1,controles)};
     publicar();renderRutasCalculadas();return true;
   }
   function actualizarDraftDesdeUI(){
@@ -137,21 +412,18 @@ const InterfazAcuatica = (() => {
   }
   function cambiarMedio(){
     const elegido=$('medio').value;
-    if(elegido==='optico'){
-      $('medio').value=estado.medioActivo;
-      $('medioAviso').textContent='El medio óptico no está disponible: corresponde a una etapa futura (P4).';return;
-    }
     if(elegido===estado.medioActivo)return;
+    cancelarBarrido('Barrido cancelado por cambio de medio.');
+    cancelarPaquete('Paquete cancelado por cambio de medio.');
     if(estado.medioActivo==='convencional')estado=MedioAcuatico.actualizarConvencional(estado,capturarConvencional());
-    else actualizarDraftDesdeUI();
+    else if(estado.medioActivo==='acustico')actualizarDraftDesdeUI();
     estado=MedioAcuatico.cambiarMedio(estado,elegido);publicar();
     if(elegido==='convencional')restaurarConvencional(estado.convencional.borrador);
     const acustico=elegido==='acustico';
-    $('form').hidden=acustico;$('modoConvencional').hidden=acustico;
-    $('panelAcustico').hidden=!acustico;
-    renderAcuatico();
+    if(elegido!=='optico')renderAcuatico();
     $('medioAviso').textContent=acustico
-      ?'Medio acústico seleccionado. Se conserva P1 y se habilitan rutas geométricas/reflexión deterministas P2-01; no se ejecuta waveform, recepción ni BER.'
+      ?'Medio acústico seleccionado. Calcule las rutas y ejecute un paquete; las métricas de error requieren activar el receptor SISO.'
+      :elegido==='optico'?'Medio óptico seleccionado. Aplique el borrador para calcular el enlace OOK IM/DD.'
       :'Canal convencional seleccionado. La configuración editada se conserva; vuelva a Aplicar para crear una realización nueva.';
     aplicacion?.medioCambiado(elegido);
   }
@@ -331,6 +603,8 @@ const InterfazAcuatica = (() => {
   }
   function iniciar(app){
     aplicacion=app;estado=MedioAcuatico.crearEstado(capturarConvencional());publicar();$('ejeVelocidadAcustica').value='T';renderConfiguracionRutas();renderAcuatico();
+    InterfazOptica.iniciar(()=>estado.optico,optico=>{estado=MedioAcuatico.actualizarOptico(estado,optico);publicar();},
+      ()=>estado.medioActivo==='optico');
     $('medio').value='convencional';$('medio').addEventListener('change',cambiarMedio);
     $('perfilAcustico').addEventListener('change',seleccionarPreset);
     for(const id of Object.values(IDS_ACUSTICOS))$(id).addEventListener('input',e=>editar(e));
@@ -341,6 +615,19 @@ const InterfazAcuatica = (() => {
     $('aplicarAcustico').addEventListener('click',aplicar);
     $('restablecerAcustico').addEventListener('click',restablecer);
     $('calcularRutasAcusticas').addEventListener('click',calcularRutasDesdeUI);
+    $('calcularCadenaMuestras').addEventListener('click',calcularCadenaMuestrasDesdeUI);
+    $('cancelarCadenaMuestras').addEventListener('click',()=>cancelarPaquete());
+    $('iniciarBarridoAcustico').addEventListener('click',iniciarBarrido);
+    $('cancelarBarridoAcustico').addEventListener('click',()=>cancelarBarrido());
+    for(const id of ['potenciasBarridoAcustico','replicasBarridoAcustico'])$(id).addEventListener('input',invalidarBarrido);
+    $('exportarReceptorAcustico').addEventListener('click',descargarReceptor);
+    for(const id of [...Object.values(CAMPOS_PAQUETE),...Object.values(CAMPOS_RAMA),...Object.values(CAMPOS_PERTURBACIONES),'receptorCadenaAcustica','combinarCadenaAcustica']){
+      $(id).addEventListener('input',actualizarEstadoPaquete);
+      $(id).addEventListener('change',actualizarEstadoPaquete);
+    }
+    for(const id of Object.values(CAMPOS_TRANSFERENCIA))$(id).addEventListener('input',actualizarEstadoRutas);
+    $('modoTransferenciaAcustica').addEventListener('change',actualizarEstadoRutas);
+    $('exponenteTransferenciaAcustica').addEventListener('change',actualizarEstadoRutas);
     $('fronteraSuperiorAcustica').addEventListener('change',editarConfiguracionRutas);
     $('numeroRebotesAcusticos').addEventListener('input',editarConfiguracionRutas);
     $('rhoAguaAcustica').addEventListener('input',editarConfiguracionRutas);
@@ -352,5 +639,5 @@ const InterfazAcuatica = (() => {
     $('form').addEventListener('input',()=>{estado=MedioAcuatico.actualizarConvencional(estado,capturarConvencional());publicar();});
     return estado;
   }
-  return {iniciar,registrarConvencionalAplicada,get estado(){return estado;},cambiarMedio,aplicar,restablecer,calcularRutasDesdeUI};
+  return {iniciar,registrarConvencionalAplicada,get estado(){return estado;},cambiarMedio,aplicar,restablecer,calcularRutasDesdeUI,calcularCadenaMuestrasDesdeUI,exportarReceptor,exportarBarrido};
 })();

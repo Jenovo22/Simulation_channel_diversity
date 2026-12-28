@@ -14,16 +14,24 @@ class Elemento {
   dispatch(tipo, extra = {}) { let out; for (const fn of this.listeners[tipo] || []) out = fn({ target: this, currentTarget: this, preventDefault() {}, ...extra }); return out; }
   click() { return this.dispatch('click'); }
 }
-function cargar() {
+function cargar(reloj={setTimeout,clearTimeout}) {
   const html = fs.readFileSync('index.html', 'utf8'), els = {};
   for (const m of html.matchAll(/<(input|select|button|div|p|section|nav|h2|progress|form|article|output|svg|g|circle|line|text)[^>]*\bid="([^"]+)"[^>]*>/g)) {
     const value = m[0].match(/\bvalue="([^"]*)"/)?.[1] || '';
     els[m[2]] = new Elemento(value); els[m[2]].id = m[2];
   }
   for (const [id, value] of Object.entries({formato:'QPSK',fuente:'manual',canal:'ideal',tecnica:'SISO',eje:'Es/N0',csi:'perfecta',modo:'didactico',comparacion:'recursos',medio:'convencional'})) if (els[id]) els[id].value = value;
+  els.modoTransferenciaAcustica.value='narrowband';
+  els.exponenteTransferenciaAcustica.value='2';
+  els.numeroReceptoresAcusticos.value='1';
+  els.rhoEspacialAcustica.value='0';
+  els.fadingCadenaAcustica.value='none';
+  els.ruidoCadenaAcustica.value='none';
   const document = { getElementById:id=>els[id], createElement:()=>new Elemento(), addEventListener(){} };
-  const context = vm.createContext({ document, console, setTimeout, clearTimeout, setInterval, clearInterval, Blob, URL, Option:function(t,v){this.text=t;this.value=v;}, window:{matchMedia:()=>({matches:true})} });
-  for (const name of ['motor.js','motor-numerico.js','docente.js','grafico.js','geometria-acuatica.js','medio-acuatico.js','fisica-acustica.js','graficas-acusticas.js','canal-acustico.js','interfaz-acuatica.js','interfaz.js']) vm.runInContext(fs.readFileSync(name,'utf8'),context,{filename:name});
+  const context = vm.createContext({ document, console, ...reloj, setInterval, clearInterval, Blob, URL, Option:function(t,v){this.text=t;this.value=v;}, window:{matchMedia:()=>({matches:true})} });
+  els.receptorCadenaAcustica.value='desactivado';
+  const scriptsOpticos = ['enlace-optico.js','interfaz-optica.js'];
+  for (const name of [...scriptsOpticos,'motor.js','motor-numerico.js','docente.js','grafico.js','geometria-acuatica.js','medio-acuatico.js','fisica-acustica.js','graficas-acusticas.js','canal-acustico.js','perturbaciones-acusticas.js','receptor-acustico.js','combinacion-acustica.js','enlace-acustico-muestras.js','barrido-acustico.js','interfaz-acuatica.js','interfaz.js']) vm.runInContext(fs.readFileSync(name,'utf8'),context,{filename:name});
   return {els,app:vm.runInContext('Aplicacion',context),context,html};
 }
 
@@ -91,10 +99,81 @@ test('preset selection and edits expose provenance; invalid acoustic draft does 
   assert.equal(els.perfilAcustico.value, 'lago');
 });
 
-test('optical option is unavailable and P1 labels future configuration without claiming a channel', () => {
+test('P4 habilita la opción óptica y P1 sigue rotulando sus parámetros futuros', () => {
   const {els, html} = cargar();
-  assert.match(html, /value="optico"[^>]*disabled/);
+  assert.match(html, /<option value="optico">/);
   assert.match(html, /densidad.*configuración futura|parámetros.*no intervienen en cálculos P1/i);
+});
+
+test('P4 aplica OOK independiente y conserva tabla/histograma al invalidar el borrador espectral', () => {
+  const {els, app, context} = cargar();
+  vm.runInContext(`{
+    const prohibido = () => { throw new Error('La rama óptica no usa detectores I/Q ni paquetes acústicos.'); };
+    Motor.decidir = Numerico.simular = EnlaceAcusticoMuestras.crearTarea = prohibido;
+  }`, context);
+  els.medio.value = 'optico'; els.medio.dispatch('change');
+  assert.equal(app.medioAcuatico.configuracion.tipo, 'optico');
+  assert.equal(els.panelOptico.hidden, false);
+  assert.equal(els.panelAcustico.hidden, true);
+  assert.equal(els.experimentoConvencional.hidden, true);
+  assert.equal(els.modoConvencional.hidden, true);
+  assert.throws(() => app.configuracion(), /solo se puede ejecutar en el medio convencional/);
+  const optica = () => app.medioAcuatico.configuracion;
+  assert.equal(optica().aplicada, null);
+  els.aplicarOptico.click();
+  const anterior = optica().aplicada;
+  assert.equal(anterior.lambda_nm, 532);
+  assert.match(els.resumenOptico.textContent, /preset del plan no calibrado/i);
+  assert.ok(els.resumenOptico.textContent.includes(optica().resultado.prUno_W.toPrecision(6)));
+  assert.match(els.resumenOptico.textContent, /0\/8/);
+  assert.match(els.observacionesOpticas.innerHTML, /corriente observada/i);
+  assert.match(els.histogramaOptico.innerHTML, /<progress\b/);
+  const histograma = els.histogramaOptico.innerHTML;
+  els.lambdaOptica.value = '450'; els.lambdaOptica.dispatch('input');
+  assert.equal(els.aOptica.value, ''); assert.equal(els.bOptica.value, '');
+  els.aOptica.value = '0.120'; els.aOptica.dispatch('input');
+  assert.equal(els.aOptica.value, '0.120');
+  els.aplicarOptico.click();
+  assert.equal(optica().aplicada, anterior);
+  assert.equal(els.histogramaOptico.innerHTML, histograma);
+  assert.match(els.avisoOptico.textContent, /dispersión/i);
+  els.bOptica.value = '0.25'; els.bOptica.dispatch('input');
+  els.alineacionOptica.value = '0'; els.alineacionOptica.dispatch('input');
+  els.aplicarOptico.click();
+  assert.equal(optica().aplicada.lambda_nm, 450);
+  assert.equal(optica().aplicada.a_m_inv, 0.12);
+  assert.equal(optica().aplicada.b_m_inv, 0.25);
+  assert.match(els.resumenOptico.textContent, /sin señal.*BER no disponible/i);
+  assert.notEqual(els.histogramaOptico.innerHTML, histograma);
+  els.lambdaOptica.value = '451'; // También detecta un cambio sin evento de edición.
+  els.aplicarOptico.click();
+  assert.equal(optica().aplicada.lambda_nm, 450);
+  assert.equal(els.aOptica.value, '');
+  els.perfilOptico.value = 'costera'; els.perfilOptico.dispatch('change');
+  assert.equal(els.lambdaOptica.value, '532'); assert.equal(els.aOptica.value, '0.088');
+});
+
+test('P4 cancela el paquete en curso y conserva snapshots de los tres medios al volver', async () => {
+  const {els, app, pendientes, terminar} = prepararPaquete();
+  const paquete = els.calcularCadenaMuestras.click();
+  assert.ok(pendientes.size > 0);
+  const {convencional, acustico} = app.medioAcuatico;
+  const rutas = app.canalAcustico.resultado;
+  els.medio.value = 'optico'; els.medio.dispatch('change');
+  assert.match(els.estadoCadenaMuestras.textContent, /cancelado por cambio de medio/i);
+  terminar();
+  assert.equal(await paquete, false);
+  assert.equal(app.medioAcuatico.acustico, acustico);
+  assert.equal(app.canalAcustico.resultado, rutas);
+  els.aplicarOptico.click();
+  const optico = app.medioAcuatico.optico;
+  els.medio.value = 'convencional'; els.medio.dispatch('change');
+  assert.equal(app.medioAcuatico.convencional, convencional);
+  assert.equal(els.experimentoConvencional.hidden, false);
+  assert.equal(els.panelOptico.hidden, true);
+  els.medio.value = 'optico'; els.medio.dispatch('change');
+  assert.equal(app.medioAcuatico.configuracion, optico);
+  assert.match(els.resumenOptico.textContent, /0\/8/);
 });
 
 
@@ -436,4 +515,220 @@ test('P2-01 water-air density and sound speed are editable draft values and inva
   els.rhoAireAcustica.value='';els.rhoAireAcustica.dispatch('input');els.calcularRutasAcusticas.click();
   assert.equal(els.datosRutasAcusticas.innerHTML,previous);
   assert.match(els.estadoRutasAcusticas.textContent,/No se calcularon rutas; se conserva el resultado previo/);
+});
+
+test('P3-01 UI displays sample-rate waveform, IQ, pulse, guards and both timelines without BER',async()=>{
+  const {els}=cargar();
+  els.medio.value='acustico';els.medio.dispatch('change');els.aplicarAcustico.click();
+  els.calcularRutasAcusticas.click();
+  els.bitsCadenaAcustica.value='00011011';els.formatoCadenaAcustica.value='QPSK';els.exponenteTransferenciaAcustica.value='2';
+  await els.calcularCadenaMuestras.click();
+  assert.match(els.estadoCadenaMuestras.textContent,/paquete independiente/i);
+  assert.match(els.datosCadenaMuestras.innerHTML,/Fs=.*muestras\/s/);
+  assert.match(els.datosCadenaMuestras.innerHTML,/Rs=.*símbolos\/s/);
+  assert.match(els.datosCadenaMuestras.innerHTML,/guardas/i);
+  assert.match(els.datosCadenaMuestras.innerHTML,/retardos efectivos/i);
+  assert.match(els.diagramaCadenaMuestras.innerHTML,/Waveform I\/Q|forma de onda/i);
+  assert.match(els.datosCadenaMuestras.innerHTML,/RRC TX.*RRC RX/);
+  assert.doesNotMatch(els.datosCadenaMuestras.innerHTML,/BER/i);
+});
+
+test('P3-01 refuses a stale P2 route snapshot and retains the last sample-rate result',async()=>{
+  const {els}=cargar();
+  els.medio.value='acustico';els.medio.dispatch('change');els.aplicarAcustico.click();
+  els.calcularRutasAcusticas.click();
+  els.bitsCadenaAcustica.value='00011011';els.formatoCadenaAcustica.value='QPSK';els.exponenteTransferenciaAcustica.value='2';
+  await els.calcularCadenaMuestras.click();
+  const prior=els.datosCadenaMuestras.innerHTML;
+  els.rhoAguaAcustica.value='1010';els.rhoAguaAcustica.dispatch('input');
+  els.calcularCadenaMuestras.click();
+  assert.equal(els.datosCadenaMuestras.innerHTML,prior);
+  assert.match(els.estadoCadenaMuestras.textContent,/snapshot P2 está obsoleto/i);
+});
+
+function prepararPaquete(){
+  const pendientes=new Map();let id=0;
+  const harness=cargar({setTimeout:fn=>{pendientes.set(++id,fn);return id;},clearTimeout:n=>pendientes.delete(n)});
+  const {els}=harness;
+  els.medio.value='acustico';els.medio.dispatch('change');els.aplicarAcustico.click();els.calcularRutasAcusticas.click();
+  els.formatoCadenaAcustica.value='QPSK';
+  const avanzar=()=>{const [n,fn]=pendientes.entries().next().value;pendientes.delete(n);fn();};
+  const terminar=()=>{for(let n=0;pendientes.size;n++){assert.ok(n<2000);avanzar();}};
+  return {...harness,pendientes,avanzar,terminar};
+}
+
+test('P3-01 captura P1/P2/P3 aplicados y no ejecuta banda ancha ni transferencia obsoleta',async()=>{
+  const {els,app,terminar}=prepararPaquete();
+  els.referenciaTransferenciaAcustica.value='2';els.referenciaTransferenciaAcustica.dispatch('input');
+  assert.equal(await els.calcularCadenaMuestras.click(),false);
+  assert.match(els.estadoCadenaMuestras.textContent,/snapshot P2 está obsoleto/i);
+  els.calcularRutasAcusticas.click();
+  const ejecucion=els.calcularCadenaMuestras.click();terminar();assert.equal(await ejecucion,true);
+  const {snapshot,resultado}=app.enlaceAcustico;
+  assert.equal(snapshot.p1.valores.R,Number(els.acusticaR.value));
+  assert.equal(snapshot.p2.config.rhoAgua_kg_m3,1000);
+  assert.equal(snapshot.p2.transferencia.mode,'narrowband');
+  assert.equal(snapshot.p2.transferencia.referenceDistance_m,2);
+  assert.equal(snapshot.p2.transferencia.frequencyHz,20000);
+  assert.equal(snapshot.p2.transferencia.spreadingExponent,2);
+  assert.ok(snapshot.p2.transferencia.absorption_db_km>0);
+  assert.equal(resultado.absorption_db_km,snapshot.p2.transferencia.absorption_db_km);
+  assert.equal(resultado.effectiveRoutes.length,snapshot.p2.rutas.length);
+  assert.equal(snapshot.p3.Rs,1000);
+  const datos=els.datosCadenaMuestras.innerHTML;
+  els.modoTransferenciaAcustica.value='broadband';els.modoTransferenciaAcustica.dispatch('change');
+  assert.equal(app.enlaceAcustico.obsoleto,true);
+  els.calcularRutasAcusticas.click();
+  assert.match(els.datosRutasAcusticas.innerHTML,/Modo broadband/);
+  assert.equal(await els.calcularCadenaMuestras.click(),false);
+  assert.match(els.estadoCadenaMuestras.textContent,/banda ancha/i);
+  assert.equal(app.enlaceAcustico.snapshot,snapshot);
+  assert.equal(els.datosCadenaMuestras.innerHTML,datos);
+});
+
+test('P3-01 cancela durante cálculo y presentación, conserva la salida y solo publica la ejecución vigente',async()=>{
+  const {els,app,avanzar,terminar,pendientes}=prepararPaquete();
+  const inicial=els.calcularCadenaMuestras.click();terminar();assert.equal(await inicial,true);
+  const anterior=app.enlaceAcustico.resultado;
+  els.bitsCadenaAcustica.value='01'.repeat(256);els.bitsCadenaAcustica.dispatch('input');
+  assert.equal(app.enlaceAcustico.obsoleto,true);
+  const calculando=els.calcularCadenaMuestras.click();
+  for(let n=0;n<8;n++)avanzar();
+  assert.match(els.estadoCadenaMuestras.textContent,/calculando/i);
+  els.cancelarCadenaMuestras.click();
+  assert.equal(await calculando,false);assert.equal(pendientes.size,0);
+  assert.equal(app.enlaceAcustico.resultado,anterior);
+  const presentando=els.calcularCadenaMuestras.click();
+  for(let n=0;!/preparando/i.test(els.estadoCadenaMuestras.textContent);n++){assert.ok(n<2000);avanzar();}
+  avanzar();
+  els.medio.value='convencional';els.medio.dispatch('change');
+  assert.equal(await presentando,false);assert.equal(pendientes.size,0);
+  assert.equal(app.enlaceAcustico.resultado,anterior);
+  els.medio.value='acustico';els.medio.dispatch('change');
+  const sustituido=els.calcularCadenaMuestras.click();avanzar();
+  els.RsCadenaAcustica.value='800';els.RsCadenaAcustica.dispatch('input');
+  assert.equal(await sustituido,false);
+  const vigente=els.calcularCadenaMuestras.click();terminar();assert.equal(await vigente,true);
+  assert.equal(app.enlaceAcustico.resultado.Fs,6400);
+  assert.equal(app.enlaceAcustico.obsoleto,false);
+});
+
+test('P3-02 reproduce el snapshot aplicado y cancela durante síntesis sin publicar un paquete parcial',async()=>{
+  const {els,app,context,avanzar,terminar,pendientes}=prepararPaquete();
+  els.ruidoCadenaAcustica.value='wenz';
+  els.potenciaRuidoCadenaAcustica.value='.4';
+  els.fadingCadenaAcustica.value='rayleigh';
+  els.semillaCadenaAcustica.value='95';
+  const ejecutar=els.calcularCadenaMuestras.click();terminar();assert.equal(await ejecutar,true);
+  const {snapshot,resultado}=app.enlaceAcustico;
+  assert.equal(snapshot.p3.perturbaciones.seed,95);
+  assert.ok(snapshot.p3.perturbaciones.soundSpeed>0);
+  assert.match(els.datosCadenaMuestras.innerHTML,/Wenz.*relativ[oa]/i);
+  assert.match(els.datosCadenaMuestras.innerHTML,/semilla.*95/i);
+  assert.doesNotMatch(els.datosCadenaMuestras.innerHTML,/BER/i);
+  const repetir=vm.runInContext('s => EnlaceAcusticoMuestras.simular({...s.p3,...s.p2.transferencia,routes:s.p2.rutas})',context);
+  assert.deepEqual(repetir(snapshot),resultado);
+  els.bitsCadenaAcustica.value='01'.repeat(256);els.bitsCadenaAcustica.dispatch('input');
+  assert.equal(app.enlaceAcustico.obsoleto,true);
+  const cancelado=els.calcularCadenaMuestras.click();
+  for(let n=0;!/sintetizando/i.test(els.estadoCadenaMuestras.textContent);n++){assert.ok(n<2000);avanzar();}
+  avanzar();
+  els.semillaCadenaAcustica.value='96';els.semillaCadenaAcustica.dispatch('input');
+  assert.equal(await cancelado,false);assert.equal(pendientes.size,0);
+  assert.equal(app.enlaceAcustico.resultado,resultado);
+  els.potenciaRuidoCadenaAcustica.value='';els.potenciaRuidoCadenaAcustica.dispatch('input');
+  const invalido=els.calcularCadenaMuestras.click();terminar();assert.equal(await invalido,false);
+  assert.equal(app.enlaceAcustico.snapshot,snapshot);
+});
+
+test('P3-03 compara, exporta el snapshot vigente y cancela al cambiar la CSI',async()=>{
+  const {els,app,context,terminar,avanzar,pendientes}=prepararPaquete();
+  els.receptorCadenaAcustica.value='pilotos';els.receptorCadenaAcustica.dispatch('change');
+  const ejecucion=els.calcularCadenaMuestras.click();terminar();assert.equal(await ejecucion,true);
+  assert.match(els.datosCadenaMuestras.innerHTML,/BER.*SER.*EVM/s);
+  assert.match(els.datosCadenaMuestras.innerHTML,/Pilotos transmitidos y observados/);
+  assert.equal(els.exportarReceptorAcustico.disabled,false);
+  const exportar=()=>vm.runInContext('InterfazAcuatica.exportarReceptor()',context);
+  const {snapshot,resultado}=JSON.parse(exportar());
+  assert.equal(snapshot.p3.receptor,'pilotos');
+  assert.deepEqual(resultado.receptor,JSON.parse(JSON.stringify(app.enlaceAcustico.resultado.receptor)));
+  const replay=vm.runInContext('s => EnlaceAcusticoMuestras.simular({...s.p3,...s.p2.transferencia,routes:s.p2.rutas})',context);
+  assert.deepEqual(JSON.parse(JSON.stringify(replay(snapshot))),resultado);
+  const anterior=app.enlaceAcustico.resultado;
+  const pendiente=els.calcularCadenaMuestras.click();
+  for(let n=0;!/comparando/i.test(els.estadoCadenaMuestras.textContent);n++){assert.ok(n<2000);avanzar();}
+  els.receptorCadenaAcustica.value='perfecta';els.receptorCadenaAcustica.dispatch('change');
+  assert.equal(await pendiente,false);assert.equal(pendientes.size,0);
+  assert.equal(app.enlaceAcustico.resultado,anterior);
+  assert.equal(els.exportarReceptorAcustico.disabled,true);
+  assert.throws(exportar,/obsoleto/i);
+});
+
+test('P5-01 calcula RX2 desde su profundidad propia y la edición invalida el paquete completo',async()=>{
+  const {els,app,terminar}=prepararPaquete();
+  els.numeroReceptoresAcusticos.value='2';els.numeroReceptoresAcusticos.dispatch('change');
+  els.profundidadRx2Acustica.value='4';els.profundidadRx2Acustica.dispatch('input');
+  els.rhoEspacialAcustica.value='1';els.rhoEspacialAcustica.dispatch('input');
+  const pending=els.calcularCadenaMuestras.click();terminar();assert.equal(await pending,true,els.estadoCadenaMuestras.textContent);
+  const {snapshot,resultado}=app.enlaceAcustico;
+  assert.equal(snapshot.p3.receptores.count,2);
+  assert.equal(resultado.branches.length,2);
+  assert.equal(resultado.branches[1].receiverId,'RX2');
+  assert.equal(resultado.branches[0].effectiveRoutes.length,snapshot.p2.rutas.length);
+  assert.match(els.datosCadenaMuestras.innerHTML,/SIMO P5-01.*2 recepciones/);
+  els.profundidadRx2Acustica.value='5';els.profundidadRx2Acustica.dispatch('input');
+  assert.equal(app.enlaceAcustico.obsoleto,true);
+  assert.equal(app.enlaceAcustico.resultado,resultado);
+  assert.equal(els.exportarReceptorAcustico.disabled,true);
+});
+
+test('P5-01 cancela durante una rama y no publica recepción parcial',async()=>{
+  const {els,app,avanzar,pendientes}=prepararPaquete();
+  els.numeroReceptoresAcusticos.value='2';els.numeroReceptoresAcusticos.dispatch('change');
+  const pending=els.calcularCadenaMuestras.click();
+  for(let n=0;!/Procesando geometría y recepción RX2/i.test(els.estadoCadenaMuestras.textContent);n++){
+    assert.ok(n<2000);avanzar();
+  }
+  els.profundidadRx2Acustica.value='4';els.profundidadRx2Acustica.dispatch('input');
+  assert.equal(await pending,false);
+  assert.equal(pendientes.size,0);
+  assert.equal(app.enlaceAcustico,null);
+  assert.match(els.estadoCadenaMuestras.textContent,/cancelado por cambios/i);
+});
+
+test('P5-02 compara después de compensar sin alterar muestras y bloquea exportación al editar método',async()=>{
+  const {els,app}=cargar();
+  els.medio.value='acustico';els.medio.dispatch('change');els.aplicarAcustico.click();els.calcularRutasAcusticas.click();
+  els.formatoCadenaAcustica.value='QPSK';els.receptorCadenaAcustica.value='perfecta';els.combinarCadenaAcustica.value='comparar';
+  assert.equal(await els.calcularCadenaMuestras.click(),true);
+  assert.ok(app.enlaceAcustico.resultado.combinacion);
+  assert.match(els.datosCadenaMuestras.innerHTML,/Combinación.*compensación/);
+  els.combinarCadenaAcustica.value='sin';els.combinarCadenaAcustica.dispatch('change');
+  assert.equal(app.enlaceAcustico.obsoleto,true);
+});
+
+test('P5-03 publica un barrido apareado y exportaciones del mismo snapshot; edición invalida',async()=>{
+  const {els,context}=cargar();
+  els.medio.value='acustico';els.medio.dispatch('change');els.aplicarAcustico.click();els.calcularRutasAcusticas.click();
+  els.formatoCadenaAcustica.value='QPSK';els.receptorCadenaAcustica.value='perfecta';els.numeroReceptoresAcusticos.value='2';
+  els.potenciasBarridoAcustico.value='0';els.replicasBarridoAcustico.value='1';
+  assert.equal(await els.iniciarBarridoAcustico.click(),true);
+  const published=JSON.parse(vm.runInContext('InterfazAcuatica.exportarBarrido()',context));
+  assert.equal(published.resultado.registros.length,2);
+  assert.match(els.csvBarridoAcustico.value,/errores,N/);assert.match(els.graficaBarridoAcustico.innerHTML,/<svg/);
+  els.potenciasBarridoAcustico.value='1';els.potenciasBarridoAcustico.dispatch('input');
+  assert.equal(vm.runInContext('InterfazAcuatica.exportarBarrido()',context),null);
+});
+
+test('P5-03 cancelar durante un barrido no publica ni deja trabajo pendiente',async()=>{
+  let id=0;const queue=new Map(),clock={setTimeout:fn=>{queue.set(++id,fn);return id;},clearTimeout:id=>queue.delete(id)};
+  const {els,context}=cargar(clock);
+  els.medio.value='acustico';els.medio.dispatch('change');els.aplicarAcustico.click();els.calcularRutasAcusticas.click();
+  els.formatoCadenaAcustica.value='QPSK';els.receptorCadenaAcustica.value='perfecta';els.numeroReceptoresAcusticos.value='2';
+  els.potenciasBarridoAcustico.value='0';els.replicasBarridoAcustico.value='1';
+  const pending=els.iniciarBarridoAcustico.click();
+  assert.equal(queue.size,1);els.cancelarBarridoAcustico.click();
+  assert.equal(await pending,false);assert.equal(queue.size,0);
+  assert.equal(vm.runInContext('InterfazAcuatica.exportarBarrido()',context),null);
+  assert.equal(els.graficaBarridoAcustico.innerHTML,'');
 });

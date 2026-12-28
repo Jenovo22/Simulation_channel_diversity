@@ -33,11 +33,15 @@ const MedioAcuatico = (() => {
   function crearEstado(convencional={}) {
     const c={tipo:'convencional',borrador:clonar(convencional),aplicada:clonar(convencional)};
     const a={tipo:'acustico',borrador:configPreset('rio'),aplicada:null};
-    return {medioActivo:'convencional',convencional:c,acustico:a,configuracion:c};
+    const optico={tipo:'optico',borrador:null,aplicada:null,resultado:null};
+    return {medioActivo:'convencional',convencional:c,acustico:a,optico,configuracion:c};
   }
   function cambiarMedio(estado,medio) {
-    if(!['convencional','acustico'].includes(medio))throw new Error('Medio no disponible en P1.');
-    return {...estado,medioActivo:medio,configuracion:medio==='convencional'?estado.convencional:estado.acustico};
+    if(!['convencional','acustico','optico'].includes(medio))throw new Error('Medio no disponible.');
+    return {...estado,medioActivo:medio,configuracion:estado[medio]};
+  }
+  function actualizarOptico(estado,optico) {
+    return {...estado,optico,configuracion:estado.medioActivo==='optico'?optico:estado.configuracion};
   }
   function actualizarConvencional(estado,borrador) {
     const convencional={...estado.convencional,borrador:clonar(borrador)};
@@ -101,7 +105,7 @@ const MedioAcuatico = (() => {
     const acustico={...estado.acustico,aplicada:clonar(estado.acustico.borrador)};
     return {ok:true,errores:[],estado:{...estado,acustico,configuracion:estado.medioActivo==='acustico'?acustico:estado.configuracion}};
   }
-  return {PRESETS,PERSONALIZADO_INICIAL,CAMPOS_FUTUROS,crearEstado,cambiarMedio,actualizarConvencional,
+  return {PRESETS,PERSONALIZADO_INICIAL,CAMPOS_FUTUROS,crearEstado,cambiarMedio,actualizarConvencional,actualizarOptico,
     registrarConvencionalAplicada,seleccionarPreset,editarAcuatico,restablecerPreset,validarGeometria,validarValores,aplicarAcuatico};
 })();
 if(typeof module!=='undefined')module.exports=MedioAcuatico;

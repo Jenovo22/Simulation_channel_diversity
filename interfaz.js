@@ -216,19 +216,22 @@ const Aplicacion = (() => {
     } catch(error){mensaje(error.message);}
   }
   function medioCambiado(medio) {
+    const convencional=medio==='convencional';
     cancelar();estado.generacion++;estado.resultado=null;estado.estadistica=null;estado.sucio=true;
     estado.ejecutando=false;estado.control=null;estado.paso=0;estado.simbolo=0;estado.seleccionado=false;
     $('curvas').innerHTML='';$('resultados').innerHTML='';$('ganancias').innerHTML='';$('topologia').innerHTML='';
     $('cadena').innerHTML='';$('ficha').innerHTML='';$('identidad').textContent='';$('titulo').textContent='';
-    $('estadoBarrido').textContent=medio==='acustico'
-      ?'Resultados convencionales invalidados por cambio de medio; no hay simulación acústica.'
-      :'Medio convencional restaurado. Aplique la configuración para crear una realización nueva.';
+    $('estadoBarrido').textContent=convencional
+      ?'Medio convencional restaurado. Aplique la configuración para crear una realización nueva.'
+      :medio==='acustico'?'Resultados convencionales invalidados por cambio de medio; no hay simulación acústica.'
+      :'Resultados convencionales invalidados por cambio al medio óptico.';
     $('progreso').value=0;$('cancelar').disabled=true;$('ejecutar').disabled=false;
-    $('experimentoConvencional').hidden=medio==='acustico';$('form').hidden=medio==='acustico';
-    $('modoConvencional').hidden=medio==='acustico';$('panelAcustico').hidden=medio!=='acustico';
+    $('experimentoConvencional').hidden=!convencional;$('form').hidden=!convencional;
+    $('modoConvencional').hidden=!convencional;$('panelAcustico').hidden=medio!=='acustico';
+    $('panelOptico').hidden=medio!=='optico';
     habilitarExportacion();
     if(medio==='acustico')mensaje('Configuración acústica P1: sin canal, recepción, BER ni barrido.');
-    else mensaje('Configuración convencional restaurada; aplique para recalcular.');
+    else mensaje(convencional?'Configuración convencional restaurada; aplique para recalcular.':'');
   }
   function ejemplo() {
     const valores={formato:'QPSK',fuente:'manual',bits:'101100011101',canal:'rayleigh',tecnica:'SISO',ramas:'1',
