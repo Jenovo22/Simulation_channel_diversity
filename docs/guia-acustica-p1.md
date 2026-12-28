@@ -12,7 +12,7 @@ P1 configura un escenario sintético y calcula propiedades escalares. **No es un
 
 ## Qué significan las curvas
 
-- **c(T), c(S), c(z):** ecuación escalar de Coppens. La profundidad del modelo es `z=(zTX+zRX)/2`, no la profundidad total H.
+- **c(T), c(S), c(z):** ecuación escalar de Coppens. La profundidad del modelo es `z=(zTX+zRX)/2`, no la profundidad total H. c(z) es una sensibilidad matemática en el dominio Coppens completo (0–4000 m), no un perfil/columna del agua limitado por H.
 - **αB, αMg, αW y αtotal:** fórmula de Ainslie–McColm en dB/km para S≥5 ppt y pH dentro del dominio. Para S<5 ppt, solo se calcula αW viscosa como aproximación de agua pura; αB y αMg son cero y pH no interviene. No es un modelo completo de río.
 - Los rangos, ecuaciones y casos de regresión están en [contrato numérico P1](modelos-acusticos-p1.md). Sus tolerancias reproducen ecuaciones/redondeo: no son precisión física ni contraste experimental.
 

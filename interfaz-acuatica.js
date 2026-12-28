@@ -182,7 +182,11 @@ const InterfazAcuatica = (() => {
     const c=GraficasAcusticas.velocidad(aplicada,eje), a=GraficasAcusticas.absorcion(aplicada);
     const serieC=[{key:'c',label:'c',color:'#087e8b',points:c.puntos}];
     $('graficaVelocidadAcustica').innerHTML=renderSvgSerie(serieC,c.dominio,'Velocidad del sonido calculada',c.unidadX,c.unidadY,c.marcador&&{x:c.marcador.x,y:c.marcador.y});
-    const fixedC=`T=${c.parametrosFijos.T} °C, S=${c.parametrosFijos.S} ppt, z=${c.parametrosFijos.z_m} m; Coppens`;
+    const ejeLabels={T:'T [°C]',S:'S [ppt]',z:'z representativa [m]'};
+    const inputs={T:['T',c.parametrosFijos.T,'°C'],S:['S',c.parametrosFijos.S,'ppt'],z:['z',c.parametrosFijos.z_m,'m']};
+    const fixedInputs=Object.entries(inputs).filter(([key])=>key!==eje).map(([, [name,value,unit]])=>`${name}=${value} ${unit}`).join(', ');
+    const domainNote=eje==='z'?'; sensibilidad en dominio completo Coppens; no describe columna H':'';
+    const fixedC=`Variable ${ejeLabels[eje]}; parámetros fijos: ${fixedInputs}; Coppens${domainNote}`;
     $('datosGraficaVelocidad').innerHTML=renderTablaSerie(serieC,c.marcador,c.unidadX,c.unidadY,fixedC,c.modelo);
     const defs=[['alphaB','αB','#087e8b'],['alphaMg','αMg','#b54708'],['alphaW','αW','#7f56d9'],['total','αtotal','#101828']];
     const absSeries=defs.map(([key,label,color])=>({key,label,color,points:a.puntos.map(p=>({x:p.x,y:p[key]}))}));
@@ -235,7 +239,7 @@ const InterfazAcuatica = (() => {
     $('txHandle').addEventListener('pointerdown',e=>iniciarArrastre('tx',e));$('rxHandle').addEventListener('pointerdown',e=>iniciarArrastre('rx',e));
     $('txHandle').addEventListener('keydown',e=>teclaGeometria('tx',e));$('rxHandle').addEventListener('keydown',e=>teclaGeometria('rx',e));
     $('geometriaAcustica').addEventListener('pointermove',moverArrastre);$('geometriaAcustica').addEventListener('pointerup',finalizarArrastre);$('geometriaAcustica').addEventListener('pointercancel',finalizarArrastre);
-    $('ejeVelocidadAcustica').addEventListener('change',()=>{if(estado.acustico.aplicada)renderGraficas(estado.acustico.aplicada);});
+    $('ejeVelocidadAcustica').addEventListener('change',()=>{if(estado.acustico.aplicada){renderGraficas(estado.acustico.aplicada);actualizarEstadoGraficas();}});
     $('aplicarAcustico').addEventListener('click',aplicar);
     $('restablecerAcustico').addEventListener('click',restablecer);
     $('form').addEventListener('input',()=>{estado=MedioAcuatico.actualizarConvencional(estado,capturarConvencional());publicar();});

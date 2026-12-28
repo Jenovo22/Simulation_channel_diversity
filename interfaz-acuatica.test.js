@@ -328,3 +328,31 @@ test('estructura estática de los datos accesibles de gráficas conserva contene
   assert.match(html, /id="datosGraficaAbsorcion"[^>]*>[^]*?<\/div><\/details>/);
   assert.doesNotMatch(html, /id="datosGrafica(?:Velocidad|Absorcion)"[^>]*>[^<]*<\/p>/);
 });
+
+test('cambiar eje conserva el aviso de curvas obsoletas mientras conserva snapshot aplicado', () => {
+  const { els }=cargar();
+  els.medio.value='acustico'; els.medio.dispatch('change');
+  els.aplicarAcustico.click();
+  els.acusticaT.value='25'; els.acusticaT.dispatch('input');
+  assert.match(els.estadoGraficasAcusticas.textContent,/obsolet/i);
+  els.ejeVelocidadAcustica.value='S'; els.ejeVelocidadAcustica.dispatch('change');
+  assert.match(els.estadoGraficasAcusticas.textContent,/obsolet/i);
+  assert.match(els.datosGraficaVelocidad.innerHTML,/T=20 °C/);
+});
+
+test('cada curva Coppens separa variable y parámetros fijos con unidades; c(z) es sensibilidad del dominio', () => {
+  const { els }=cargar();
+  els.medio.value='acustico'; els.medio.dispatch('change'); els.aplicarAcustico.click();
+  const cases=[
+    ['T',/Variable T \[°C\]/,/S=[0-9.]+ ppt.*z=[0-9.]+ m/,'T='],
+    ['S',/Variable S \[ppt\]/,/T=[0-9.]+ °C.*z=[0-9.]+ m/,'S='],
+    ['z',/Variable z representativa \[m\]/,/T=[0-9.]+ °C.*S=[0-9.]+ ppt/,'z=']
+  ];
+  for(const [axis,variable,fixed,forbidden] of cases){
+    els.ejeVelocidadAcustica.value=axis; els.ejeVelocidadAcustica.dispatch('change');
+    const html=els.datosGraficaVelocidad.innerHTML;
+    assert.match(html,variable); assert.match(html,fixed);
+    assert.doesNotMatch(html,new RegExp(`Parámetros fijos:[^<]*${forbidden}`));
+    if(axis==='z')assert.match(html,/sensibilidad.*dominio.*no describe columna H/i);
+  }
+});
