@@ -34,6 +34,16 @@ test('fluid pressure reflection handles identity, normal incidence and pressure-
   close(top.gamma.re, -1); close(top.gamma.im, 0);
 });
 
+test('identical fluid media remain reflectionless near grazing in direct and route calculations', () => {
+  const theta=Math.PI/2-1e-8;
+  const result=CanalAcustico.reflexionPresion({rho1_kg_m3:1000,c1_mps:1500,rho2_kg_m3:1000,c2_mps:1500,theta_rad:theta});
+  assert.equal(result.ok,true);close(result.gamma.re,0);close(result.gamma.im,0);
+  const route=CanalAcustico.calcularRutas({H_m:20,R_m:1e10,zTX_m:4,zRX_m:8,c_mps:1500},{...config,fronteraSuperior:'agua-aire',rhoAire_kg_m3:1000,cAire_mps:1500,rhoFondo_kg_m3:1000,cFondo_mps:1500});
+  assert.equal(route.ok,true);
+  const bottom=route.rutas.find(path=>path.secuencia[0]==='fondo');
+  close(bottom.reflexiones[0].gamma.re,0);close(bottom.reflexiones[0].gamma.im,0);
+});
+
 test('evanescent physical root follows the declared exp(+jwt), exp(-jkr) convention and remains finite at critical angle', () => {
   const args = {rho1_kg_m3:1000,c1_mps:1500,rho2_kg_m3:2000,c2_mps:3000,theta_rad:Math.PI/3};
   const total = CanalAcustico.reflexionPresion(args);
@@ -72,4 +82,11 @@ test('invalid geometry, critical grazing incidence and invalid material settings
 test('finite input whose reflected image geometry overflows is rejected rather than silently dropping routes', () => {
   const huge = {H_m:1.6e308,R_m:1.6e308,zTX_m:1.0e308,zRX_m:1.2e308,c_mps:1500};
   assert.equal(CanalAcustico.calcularRutas(huge,config).ok,false);
+});
+
+test('finite positive speed is rejected when calculated delays are not representable', () => {
+  const result=CanalAcustico.calcularRutas({...geometry,c_mps:Number.MIN_VALUE},config);
+  assert.equal(result.ok,false);
+  assert.match(result.errores.join(' '),/retardo|delay|representaci[oó]n/i);
+  assert.equal('rutas' in result,false);
 });

@@ -88,6 +88,8 @@
 <p>Se calculan geometría especular, retardos y coeficientes complejos de presión desde una configuración P1 aplicada. Las densidades y velocidades de materiales son supuestos representativos editables; no son datos del lugar ni calibración. Esta etapa no aplica spreading/absorción por ruta, no crea waveform y no calcula BER.</p>
 <label>Densidad del agua para reflexión [kg/m³] <input id="rhoAguaAcustica" type="number" min="0" step="any" value="1000"></label>
 <label>Modelo de superficie <select id="fronteraSuperiorAcustica"><option value="presion-liberada">Presión liberada ideal (Γ = −1)</option><option value="agua-aire">Interfaz agua–aire (propiedades de referencia)</option></select></label>
+<label>Densidad de aire para interfaz agua–aire [kg/m³] <input id="rhoAireAcustica" type="number" min="0" step="any" value="1.2"></label>
+<label>Velocidad del sonido del aire para interfaz agua–aire [m/s] <input id="cAireAcustica" type="number" min="0" step="any" value="343"></label>
 <label>Material fluido equivalente del fondo <select id="materialFondoRuta"><option value="arcilla">Arcilla (supuesto representativo)</option><option value="limo">Limo (supuesto representativo)</option><option value="arena">Arena (supuesto representativo)</option><option value="grava">Grava (supuesto representativo)</option><option value="caliza">Roca caliza (supuesto representativo)</option><option value="basalto">Basalto (supuesto representativo)</option><option value="personalizado">Personalizado</option></select></label>
 <label>Densidad del fondo [kg/m³] <input id="rhoFondoAcustico" type="number" min="0" step="any"></label>
 <label>Velocidad longitudinal del fondo [m/s] <input id="cFondoAcustico" type="number" min="0" step="any"></label>

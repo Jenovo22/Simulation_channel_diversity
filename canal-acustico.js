@@ -33,8 +33,10 @@ const CanalAcustico = (() => {
       ||!esFinitoPositivo(rho2_kg_m3)||!esFinitoPositivo(c2_mps)
       ||theta_rad<0||theta_rad>=Math.PI/2)
       return {ok:false,error:'Parámetros de reflexión fuera del dominio.'};
-    const cosI=Math.cos(theta_rad),sinI=Math.sin(theta_rad),n=c1_mps/c2_mps;
-    const radicando=n*n-sinI*sinI;
+    const cosI=Math.cos(theta_rad),n=c1_mps/c2_mps;
+    // Factor the critical-angle difference; for n=1 use cos(theta) so sin rounding at grazing cannot erase it.
+    const sinI=Math.sin(theta_rad);
+    const radicando=n===1?cosI*cosI:(n-sinI)*(n+sinI);
     const q=radicando>=0?complejo(Math.sqrt(radicando)):complejo(0,-Math.sqrt(-radicando));
     const m=rho2_kg_m3/rho1_kg_m3,a=m*cosI;
     const numerador=complejo(a-q.re,-q.im),denominador=complejo(a+q.re,q.im);
@@ -102,9 +104,11 @@ const CanalAcustico = (() => {
       }
       if(!ordenValido||![gammaTotal.re,gammaTotal.im].every(Number.isFinite))
         return {ok:false,errores:['No se pudo representar un coeficiente complejo de reflexión finito.']};
+      const retrasoAbsoluto_s=distancia_m/g.c_mps;
+      if(!Number.isFinite(retrasoAbsoluto_s))return {ok:false,errores:['El retardo calculado excede la representación numérica finita.']};
       const route={id:secuencia.length?`${secuencia.join('-')}-${rutas.length}`:'directa',tipo:secuencia.length?'reflejada':'directa',
         secuencia:[...secuencia],distancia_m,anguloIncidencia_rad:theta,puntosRebote,
-        retrasoAbsoluto_s:distancia_m/g.c_mps,retrasoRelativo_s:0,reflexiones,gamma:gammaTotal,
+        retrasoAbsoluto_s,retrasoRelativo_s:0,reflexiones,gamma:gammaTotal,
         moduloGamma:Math.hypot(gammaTotal.re,gammaTotal.im),faseGamma_rad:Math.atan2(gammaTotal.im,gammaTotal.re)};
       rutas.push(route);
     }

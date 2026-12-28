@@ -30,17 +30,17 @@ El ángulo de incidencia se mide desde la normal: `θi=atan2(R, |Δzsegmento|)` 
 
 El estado P1 no deriva densidad del agua de salinidad ni del nombre del preset. P2 añade un dato explícito editable `ρagua [kg/m³]`; el valor inicial de 1000 kg/m³ es una hipótesis de agua dulce de referencia declarada. La frontera superior admite elección explícita entre terminación de presión liberada ideal (`Γ=-1`) e interfaz agua–aire con `ρaire=1.2 kg/m³`, `caire=343 m/s` como valores de referencia editables. El fondo selecciona material de una tabla de supuestos representativos editable (arcilla 1500/1500, limo 1700/1575, arena 1900/1650, grava 2000/1800, roca caliza 2400/3000, basalto 2700/5250; `ρ [kg/m³] / c [m/s]`) o personalizado. La selección de material P2 es independiente del campo descriptivo `fondo` P1 y no se infiere silenciosamente de este.
 
-Para una onda plana desde el agua (medio 1) hacia el material (medio 2), `Zk=ρk ck`, `n=c1/c2` y ángulo medido desde la normal:
+Para una onda plana desde el agua (medio 1) hacia el material (medio 2), `Zk=ρk ck`, `n=c1/c2`, `m=ρ2/ρ1` y ángulo medido desde la normal:
 
 ```text
 sin θt = (c2/c1) sin θi
-q = cos θt = sqrt(n² − sin² θi)
+q = (c1/c2) cos θt = sqrt(n² − sin² θi)
 Γp = (Z2 cos θi − Z1 q) / (Z2 cos θi + Z1 q)
 ```
 
 La implementación usa la forma equivalente normalizada `m=ρ2/ρ1`: `Γp=(m cosθi−q)/(m cosθi+q)`, donde `q=(c1/c2)cosθt`; usar `q=cosθt` sin el factor de velocidad sería dimensionalmente inconsistente. Se fija el campo temporal `Re{P·exp(+jωt)}` y onda saliente `exp(−jkr)`. En la región evanescente (`n²−sin²θi<0`) la raíz física debe decaer hacia el medio 2: `q=−j·sqrt(sin²θi−n²)`, con parte imaginaria no positiva. Esta rama da la fase conjugada del artículo citado, coherente con la convención declarada; copiar su signo sin cambiar convención sería incorrecto. En igualdad exacta al crítico `q=0`; el denominador debe tratarse sin NaN. Si los materiales son idénticos, Γ=0. Para reflexión interna total ideal, `|Γ|=1` y la fase es finita. Un denominador nulo/no finito se rechaza como entrada/modelo no calculable en lugar de inventar valor.
 
-Los resultados de esta fase son amplitud/fase de reflexión de presión, no pérdidas de intensidad de propagación ni TL total. No se multiplica `|Γ|²` como factor de presión, no se añade fase de propagación portadora aquí, y no se presentan propiedades de sedimento como valores calibrados. Rugosidad, ondas de corte, capas elásticas y bottom-loss empírica no se modelan. La pérdida de amplitud configurada adicional, si se implementa como control, debe estar explícita en `[0,1]`, identificada como supuesto de usuario y no incluida silenciosamente en Γ del material; no es necesaria para aceptación del primer corte.
+Los resultados de esta fase son amplitud/fase de reflexión de presión, no pérdidas de intensidad de propagación ni TL total. No se multiplica `|Γ|²` como factor de presión, no se añade fase de propagación portadora aquí, y no se presentan propiedades de sedimento como valores calibrados. Rugosidad, ondas de corte, capas elásticas y bottom-loss empírica no se modelan. La pérdida de amplitud configurada adicional corresponde a P2-02: debe exponerse allí en `[0,1]`, identificarse como supuesto de usuario y no incluirse silenciosamente en Γ del material.
 
 ## Fixtures preregistrados y tolerancias
 
@@ -57,6 +57,8 @@ Los siguientes son cálculos analíticos/regresión geométrica con `16·Number.
 | Ángulo crítico del caso anterior | `sinθi=n`, `q=0` y Γ finito | Límite sin NaN/Infinity; no se prueba región de onda lateral |
 | Secuencia repetida/tangente o entrada no finita/fuera de dominio | Rechazo explícito/no calculable | Sin camino ficticio, silencioso o infinito |
 | Tope de rebotes `N=4` | ≤9 caminos, secuencias identificadas | Bound algorítmico/UI, no predicción física de número de ecos |
+| Identidad cerca del rasante: medios idénticos, `θ=π/2−10⁻⁸` | `Γ=0` | El seno puede redondear a 1; usar `q=cosθ` exactamente para `n=1`. Para otros `n`, factorizar `q²=(n−sinθ)(n+sinθ)` también estabiliza el crítico |
+| Delay no representable: geometría válida y `c=Number.MIN_VALUE` | rechazo estructurado, sin τ infinito/NaN | El dominio de entradas no garantiza que `d/c` sea finito; validar valores derivados antes de publicar rutas |
 
 ## Exclusiones de P2-01
 

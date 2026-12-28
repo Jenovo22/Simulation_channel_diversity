@@ -419,3 +419,21 @@ test('P2-01 records selected surface and editable bottom material assumptions in
   assert.match(els.datosRutasAcusticas.innerHTML,/Limo/i);
   assert.doesNotMatch(els.datosRutasAcusticas.innerHTML,/superficie: Γ=-1/);
 });
+
+test('P2-01 water-air density and sound speed are editable draft values and invalid edits preserve results', () => {
+  const {els,app}=cargar();
+  els.medio.value='acustico';els.medio.dispatch('change');els.aplicarAcustico.click();els.calcularRutasAcusticas.click();
+  const previous=els.datosRutasAcusticas.innerHTML;
+  assert.equal(els.rhoAireAcustica.value,'1.2');
+  assert.equal(els.cAireAcustica.value,'343');
+  els.fronteraSuperiorAcustica.value='agua-aire';els.fronteraSuperiorAcustica.dispatch('change');
+  els.rhoAireAcustica.value='1.3';els.rhoAireAcustica.dispatch('input');
+  els.cAireAcustica.value='340';els.cAireAcustica.dispatch('input');
+  assert.equal(app.canalAcustico.borrador.rhoAire_kg_m3,1.3);
+  assert.equal(app.canalAcustico.borrador.cAire_mps,340);
+  assert.match(els.estadoRutasAcusticas.textContent,/obsolet|borrador/i);
+  assert.equal(els.datosRutasAcusticas.innerHTML,previous);
+  els.rhoAireAcustica.value='';els.rhoAireAcustica.dispatch('input');els.calcularRutasAcusticas.click();
+  assert.equal(els.datosRutasAcusticas.innerHTML,previous);
+  assert.match(els.estadoRutasAcusticas.textContent,/No se calcularon rutas; se conserva el resultado previo/);
+});

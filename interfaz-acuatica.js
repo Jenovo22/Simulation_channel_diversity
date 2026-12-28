@@ -36,6 +36,8 @@ const InterfazAcuatica = (() => {
   function renderConfiguracionRutas(){
     $('rhoAguaAcustica').value=String(configuracionRutas.rhoAgua_kg_m3);
     $('fronteraSuperiorAcustica').value=configuracionRutas.fronteraSuperior;
+    $('rhoAireAcustica').value=String(configuracionRutas.rhoAire_kg_m3);
+    $('cAireAcustica').value=String(configuracionRutas.cAire_mps);
     $('materialFondoRuta').value=configuracionRutas.materialFondo;
     $('rhoFondoAcustico').value=String(configuracionRutas.rhoFondo_kg_m3);
     $('cFondoAcustico').value=String(configuracionRutas.cFondo_mps);
@@ -43,7 +45,7 @@ const InterfazAcuatica = (() => {
   }
   function leerConfiguracionRutas(){
     return {rhoAgua_kg_m3:Number($('rhoAguaAcustica').value),fronteraSuperior:$('fronteraSuperiorAcustica').value,
-      rhoAire_kg_m3:configuracionRutas.rhoAire_kg_m3,cAire_mps:configuracionRutas.cAire_mps,
+      rhoAire_kg_m3:Number($('rhoAireAcustica').value),cAire_mps:Number($('cAireAcustica').value),
       materialFondo:$('materialFondoRuta').value,rhoFondo_kg_m3:Number($('rhoFondoAcustico').value),
       cFondo_mps:Number($('cFondoAcustico').value),maxRebotes:Number($('numeroRebotesAcusticos').value)};
   }
@@ -331,6 +333,8 @@ const InterfazAcuatica = (() => {
     $('fronteraSuperiorAcustica').addEventListener('change',editarConfiguracionRutas);
     $('numeroRebotesAcusticos').addEventListener('input',editarConfiguracionRutas);
     $('rhoAguaAcustica').addEventListener('input',editarConfiguracionRutas);
+    $('rhoAireAcustica').addEventListener('input',editarConfiguracionRutas);
+    $('cAireAcustica').addEventListener('input',editarConfiguracionRutas);
     $('rhoFondoAcustico').addEventListener('input',editarConfiguracionRutas);
     $('cFondoAcustico').addEventListener('input',editarConfiguracionRutas);
     $('materialFondoRuta').addEventListener('change',seleccionarMaterialRuta);
