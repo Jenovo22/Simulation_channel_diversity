@@ -9,6 +9,13 @@ test('proyecta TX y RX con el marco y escalas preregistrados', () => {
   assert.equal(p.exageracionVertical, (248 / 20) / (540 / 50));
 });
 
+test('proyecta R con la escala horizontal congelada del gesto', () => {
+  const p = GeometriaAcuatica.proyectar({ H: 20, R: 41.25, zTX: 4, zRX: 9 }, 50);
+  assert.equal(p.rx.x, 515.5);
+  assert.ok(Math.abs(p.rx.y - 167.6) <= 16 * Number.EPSILON * 167.6);
+  assert.equal(p.xMax, 50);
+});
+
 test('convierte coordenadas cliente a viewBox usando el rectángulo renderizado', () => {
   assert.deepEqual(GeometriaAcuatica.desdeCliente(170, 110,
     { left: 10, top: 20, width: 320, height: 180 }), { x: 320, y: 180 });

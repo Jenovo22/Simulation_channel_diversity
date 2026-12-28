@@ -186,15 +186,28 @@ test('el arrastre de RX actualiza R y zRX y el de TX solo cambia zTX', () => {
   els.rxHandle.dispatch('pointerdown',{pointerId:7,clientX:Number(x),clientY:Number(y)});
   assert.equal(els.rxHandle.capture, 7);
   els.geometriaAcustica.dispatch('pointermove',{pointerId:7,clientX:Number(x)+13.5,clientY:Number(y)+12.4});
-  els.geometriaAcustica.dispatch('pointerup',{pointerId:7});
   assert.equal(els.acusticaR.value, '41.25');
   assert.equal(els.acusticaZrx.value, '9');
+  assert.equal(els.rxHandle.getAttribute('transform'), 'translate(515.5 167.6)');
+  els.geometriaAcustica.dispatch('pointermove',{pointerId:7,clientX:Number(x)+27,clientY:Number(y)+24.8});
+  assert.equal(els.acusticaR.value, '42.5');
+  assert.equal(els.acusticaZrx.value, '10');
+  assert.equal(els.rxHandle.getAttribute('transform'), 'translate(529 180)');
+  els.geometriaAcustica.dispatch('pointerup',{pointerId:7});
+  assert.equal(els.rxHandle.getAttribute('transform'), 'translate(529 180)');
   const [, ,txY]=els.txHandle.getAttribute('transform').match(/translate\(([-0-9.]+) ([-0-9.]+)\)/);
   els.txHandle.dispatch('pointerdown',{pointerId:8,clientX:70,clientY:Number(txY)});
   els.geometriaAcustica.dispatch('pointermove',{pointerId:8,clientX:400,clientY:Number(txY)-12.4});
   els.geometriaAcustica.dispatch('pointerup',{pointerId:8});
   assert.ok(Math.abs(Number(els.acusticaZtx.value)-3) <= 16*Number.EPSILON*3);
   assert.equal(els.txHandle.getAttribute('transform').split(' ')[0], 'translate(70');
+  const [,rxX,rxY]=els.rxHandle.getAttribute('transform').match(/translate\(([-0-9.]+) ([-0-9.]+)\)/);
+  const beforeCancel=els.rxHandle.getAttribute('transform');
+  els.rxHandle.dispatch('pointerdown',{pointerId:9,clientX:Number(rxX),clientY:Number(rxY)});
+  els.geometriaAcustica.dispatch('pointercancel',{pointerId:9});
+  assert.equal(els.rxHandle.capture, null);
+  els.geometriaAcustica.dispatch('pointermove',{pointerId:9,clientX:Number(rxX)+13.5,clientY:Number(rxY)});
+  assert.equal(els.rxHandle.getAttribute('transform'), beforeCancel);
 });
 
 test('sensores enfocables admiten teclado, rechazan fuera de dominio y conservan la aplicación previa', () => {

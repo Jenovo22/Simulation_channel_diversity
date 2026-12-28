@@ -3,7 +3,7 @@ const InterfazAcuatica = (() => {
   'use strict';
   const CAMPOS_CONVENCIONALES=['modo','formato','fuente','bits','longitud','semilla','canal','snr','eje','tecnica','ramas','rho','kdb','kzero','coherencia','csi','pilotos','taps','fir','retardo','sps','beta','span'];
   const IDS_ACUSTICOS={T:'acusticaT',S:'acusticaS',pH:'acusticaPH',fondo:'acusticaFondo',H:'acusticaH',R:'acusticaR',zTX:'acusticaZtx',zRX:'acusticaZrx',f_kHz:'acusticaFrecuencia'};
-  let gesto=null;
+  let gesto=null,escalaRPresentacion=null;
   let estado=null,aplicacion=null;
   const $=id=>document.getElementById(id);
   function capturarConvencional(){
@@ -57,12 +57,14 @@ const InterfazAcuatica = (() => {
       :'Canal convencional seleccionado. La configuración editada se conserva; vuelva a Aplicar para crear una realización nueva.';
     aplicacion?.medioCambiado(elegido);
   }
-  function seleccionarPreset(){estado=MedioAcuatico.seleccionarPreset(estado,$('perfilAcustico').value);publicar();renderAcuatico();
+  function seleccionarPreset(){estado=MedioAcuatico.seleccionarPreset(estado,$('perfilAcustico').value);escalaRPresentacion=GeometriaAcuatica.escalaHorizontal(estado.acustico.borrador.valores.R);publicar();renderAcuatico();
     $('avisoAcustico').textContent='Borrador actualizado. Aplique la configuración para validarla; no se simula un enlace.';}
   function editar(e){
     const campo=Object.keys(IDS_ACUSTICOS).find(k=>IDS_ACUSTICOS[k]===e.target.id);if(!campo)return;
     const value=campo==='fondo'?String(e.target.value):(e.target.value===''?NaN:Number(e.target.value));
-    estado=MedioAcuatico.editarAcuatico(estado,{[campo]:value});publicar();
+    estado=MedioAcuatico.editarAcuatico(estado,{[campo]:value});
+    if(GeometriaAcuatica.esValida(estado.acustico.borrador.valores))escalaRPresentacion=GeometriaAcuatica.escalaHorizontal(estado.acustico.borrador.valores.R);
+    publicar();
     $('perfilAcustico').value='personalizado';
     const c=estado.acustico.borrador;$('procedenciaAcustica').textContent=`${c.procedencia} · Modificado; el restablecimiento es explícito.`;
     renderEstadoAplicada();renderGeometria();
@@ -81,8 +83,10 @@ const InterfazAcuatica = (() => {
       $('estadoGeometriaAcustica').textContent='Borrador geométrico inválido; no hay una geometría aplicada para mostrar.';
       $('exageracionGeometria').textContent='Escalas no disponibles hasta ingresar geometría válida.';return;}
     tx.hidden=false;rx.hidden=false;$('lineaSeparacion').hidden=false;
-    const puntos=GeometriaAcuatica.proyectar(valores);
-    transformar('tx',puntos.tx);transformar('rx',puntos.rx);
+    const puntos=GeometriaAcuatica.proyectar(valores,gesto?.escalaR??escalaRPresentacion);
+    const svgNumber=value=>String(Number(value.toPrecision(15)));
+    transformar('tx',{x:Number(svgNumber(puntos.tx.x)),y:Number(svgNumber(puntos.tx.y))});
+    transformar('rx',{x:Number(svgNumber(puntos.rx.x)),y:Number(svgNumber(puntos.rx.y))});
     $('lineaSeparacion').setAttribute('x1',String(puntos.tx.x));$('lineaSeparacion').setAttribute('y1',String(puntos.tx.y));
     $('lineaSeparacion').setAttribute('x2',String(puntos.rx.x));$('lineaSeparacion').setAttribute('y2',String(puntos.rx.y));
     tx.setAttribute('aria-valuetext',`profundidad ${valores.zTX} metros`);
@@ -111,7 +115,8 @@ const InterfazAcuatica = (() => {
     const valores={...estado.acustico.borrador.valores};
     if(!GeometriaAcuatica.esValida(valores)){$('avisoGeometriaAcustica').textContent='No se puede arrastrar una geometría inválida.';return;}
     const punto=GeometriaAcuatica.desdeCliente(e.clientX,e.clientY,$('geometriaAcustica').getBoundingClientRect());
-    const proyeccion=GeometriaAcuatica.proyectar(valores);
+    const proyeccion=GeometriaAcuatica.proyectar(valores,escalaRPresentacion);
+    escalaRPresentacion=proyeccion.xMax;
     gesto={sensor,pointerId:e.pointerId,valores,punto,escalaR:proyeccion.xMax};
     e.currentTarget.setPointerCapture?.(e.pointerId);e.preventDefault();
   }
@@ -125,7 +130,9 @@ const InterfazAcuatica = (() => {
   function finalizarArrastre(e){if(gesto&&e.pointerId===gesto.pointerId){$(gesto.sensor==='tx'?'txHandle':'rxHandle').releasePointerCapture?.(e.pointerId);gesto=null;}}
   function teclaGeometria(sensor,e){
     const candidato=GeometriaAcuatica.desdeTecla(estado.acustico.borrador.valores,sensor,e.key);
-    if(candidato){e.preventDefault();aceptarGeometria(candidato);}
+    if(candidato){e.preventDefault();
+      if(GeometriaAcuatica.esValida(candidato))escalaRPresentacion=GeometriaAcuatica.escalaHorizontal(candidato.R);
+      aceptarGeometria(candidato);}
     else if(sensor==='tx'&&['ArrowLeft','ArrowRight'].includes(e.key))
       $('avisoGeometriaAcustica').textContent='TX fija el origen horizontal y no tiene movimiento horizontal.';
   }
@@ -150,7 +157,7 @@ const InterfazAcuatica = (() => {
     if(!resultado.ok){estado=resultado.estado;publicar();renderEstadoAplicada();$('avisoAcustico').textContent=`Configuración no aplicada. Revise: ${resultado.errores.join(', ')}.`;return false;}
     estado=resultado.estado;publicar();renderEstadoAplicada();renderGeometria();renderResultadosFisicos(estado.acustico.aplicada);$('avisoAcustico').textContent='Configuración acústica P1 aplicada y modelos escalares calculados. No se ejecutó canal, recepción ni BER.';return true;
   }
-  function restablecer(){estado=MedioAcuatico.restablecerPreset(estado);publicar();renderAcuatico();
+  function restablecer(){estado=MedioAcuatico.restablecerPreset(estado);escalaRPresentacion=GeometriaAcuatica.escalaHorizontal(estado.acustico.borrador.valores.R);publicar();renderAcuatico();
     $('avisoAcustico').textContent='Borrador restablecido al perfil base. Aplique para confirmar; no se ejecuta canal.';}
   function registrarConvencionalAplicada(){
     if(!estado)return;

@@ -12,9 +12,10 @@ const GeometriaAcuatica = (() => {
       && Number.isFinite(v.zRX) && v.zRX > 0 && v.zRX < v.H);
   }
 
-  function proyectar(v) {
+  function proyectar(v, xMaxVista = null) {
     if (!esValida(v)) throw new RangeError('La geometría requiere H>0, R>0 y 0<zTX,zRX<H.');
-    const xMax = escalaR(v.R);
+    if (xMaxVista !== null && (!Number.isFinite(xMaxVista) || xMaxVista <= 0)) throw new RangeError('La escala horizontal de la vista debe ser finita y positiva.');
+    const xMax = xMaxVista ?? escalaR(v.R);
     const horizontalPorMetro = ancho / xMax;
     const verticalPorMetro = alto / v.H;
     return {
@@ -64,6 +65,6 @@ const GeometriaAcuatica = (() => {
     return next;
   }
 
-  return Object.freeze({ VISTA, esValida, proyectar, desdeCliente, desdeArrastre, desdeTecla });
+  return Object.freeze({ VISTA, esValida, escalaHorizontal: escalaR, proyectar, desdeCliente, desdeArrastre, desdeTecla });
 })();
 if (typeof module !== 'undefined') module.exports = GeometriaAcuatica;
