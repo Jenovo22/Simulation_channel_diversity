@@ -12,9 +12,26 @@ const GeometriaAcuatica = (() => {
       && Number.isFinite(v.zRX) && v.zRX > 0 && v.zRX < v.H);
   }
 
+  function esRepresentable(v, xMaxVista = null) {
+    if (!esValida(v)) return false;
+    if (xMaxVista !== null && (!Number.isFinite(xMaxVista) || xMaxVista <= 0)) return false;
+    const xMax = xMaxVista ?? escalaR(v.R);
+    if (!Number.isFinite(xMax) || xMax <= 0) return false;
+    const horizontalPorMetro = ancho / xMax;
+    const verticalPorMetro = alto / v.H;
+    const exageracionVertical = verticalPorMetro / horizontalPorMetro;
+    const xTX = VISTA.x0;
+    const xRX = VISTA.x0 + (v.R / xMax) * ancho;
+    const yTX = VISTA.y0 + (v.zTX / v.H) * alto;
+    const yRX = VISTA.y0 + (v.zRX / v.H) * alto;
+    return horizontalPorMetro > 0 && Number.isFinite(horizontalPorMetro)
+      && Number.isFinite(verticalPorMetro) && Number.isFinite(exageracionVertical)
+      && [xTX, xRX, yTX, yRX].every(Number.isFinite);
+  }
+
   function proyectar(v, xMaxVista = null) {
     if (!esValida(v)) throw new RangeError('La geometría requiere H>0, R>0 y 0<zTX,zRX<H.');
-    if (xMaxVista !== null && (!Number.isFinite(xMaxVista) || xMaxVista <= 0)) throw new RangeError('La escala horizontal de la vista debe ser finita y positiva.');
+    if (!esRepresentable(v, xMaxVista)) throw new RangeError('La geometría excede la representación numérica del diagrama.');
     const xMax = xMaxVista ?? escalaR(v.R);
     const horizontalPorMetro = ancho / xMax;
     const verticalPorMetro = alto / v.H;
@@ -65,6 +82,6 @@ const GeometriaAcuatica = (() => {
     return next;
   }
 
-  return Object.freeze({ VISTA, esValida, escalaHorizontal: escalaR, proyectar, desdeCliente, desdeArrastre, desdeTecla });
+  return Object.freeze({ VISTA, esValida, esRepresentable, escalaHorizontal: escalaR, proyectar, desdeCliente, desdeArrastre, desdeTecla });
 })();
 if (typeof module !== 'undefined') module.exports = GeometriaAcuatica;

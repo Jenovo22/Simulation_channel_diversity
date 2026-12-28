@@ -235,3 +235,43 @@ test('sensores enfocables admiten teclado, rechazan fuera de dominio y conservan
   assert.match(els.estadoGeometriaAcustica.textContent,/obsoleta|no calculable/i);
   assert.match(els.txHandle.getAttribute('aria-label'),/obsoleta|aplicada/i);
 });
+
+
+test('R finito no representable conserva el borrador y evita aplicar o lanzar una excepción', () => {
+  const { els, app } = cargar();
+  els.medio.value='acustico'; els.medio.dispatch('change');
+  els.aplicarAcustico.click();
+  const applied=JSON.stringify(app.medioAcuatico.acustico.aplicada);
+  const sound=els.velocidadSonidoResultado.textContent;
+  const absorption=els.absorcionResultado.textContent;
+  els.acusticaR.value='1.6e308';
+  assert.doesNotThrow(()=>els.acusticaR.dispatch('input'));
+  assert.equal(app.medioAcuatico.acustico.borrador.valores.R,1.6e308);
+  assert.match(els.estadoGeometriaAcustica.textContent,/represent|rango numérico/i);
+  assert.equal(els.aplicarAcustico.click(),false);
+  assert.equal(JSON.stringify(app.medioAcuatico.acustico.aplicada),applied);
+  assert.equal(els.velocidadSonidoResultado.textContent,sound);
+  assert.equal(els.absorcionResultado.textContent,absorption);
+  assert.match(els.avisoAcustico.textContent,/represent|rango numérico/i);
+});
+
+test('una geometría válida se puede editar aunque T sea inválida; Apply sigue siendo transaccional', () => {
+  const { els, app } = cargar();
+  els.medio.value='acustico'; els.medio.dispatch('change');
+  els.aplicarAcustico.click();
+  const applied=JSON.stringify(app.medioAcuatico.acustico.aplicada);
+  const sound=els.velocidadSonidoResultado.textContent;
+  const absorption=els.absorcionResultado.textContent;
+  els.acusticaT.value='36'; els.acusticaT.dispatch('input');
+  const beforeR=app.medioAcuatico.acustico.borrador.valores.R;
+  els.rxHandle.dispatch('keydown',{key:'ArrowRight'});
+  assert.equal(app.medioAcuatico.acustico.borrador.valores.R,beforeR+1);
+  assert.equal(JSON.stringify(app.medioAcuatico.acustico.aplicada),applied);
+  assert.equal(els.velocidadSonidoResultado.textContent,sound);
+  assert.equal(els.absorcionResultado.textContent,absorption);
+  assert.equal(els.aplicarAcustico.click(),false);
+  assert.equal(JSON.stringify(app.medioAcuatico.acustico.aplicada),applied);
+  els.acusticaT.value='20'; els.acusticaT.dispatch('input');
+  assert.equal(els.aplicarAcustico.click(),true);
+  assert.equal(app.medioAcuatico.acustico.aplicada.valores.R,beforeR+1);
+});

@@ -73,3 +73,11 @@ test('validación rechaza profundidad Coppens representativa fuera de dominio si
   assert.ok(Medio.validarValores({ ...base, H: 10000, zTX: 5000, zRX: 6000 }).includes('z_representativa'));
   assert.deepEqual(Medio.validarValores({ ...base, H: 5000, zTX: 3500, zRX: 4500 }), []);
 });
+
+
+test('validación geométrica no hereda errores de parámetros físicos ajenos', () => {
+  const base = Medio.PRESETS.rio.valores;
+  assert.deepEqual(Medio.validarGeometria({ ...base, T: 36, pH: NaN, R: 101 }), []);
+  assert.ok(Medio.validarValores({ ...base, T: 36, pH: NaN, R: 101 }).includes('T'));
+  assert.ok(Medio.validarGeometria({ ...base, zRX: base.H }).includes('zRX'));
+});

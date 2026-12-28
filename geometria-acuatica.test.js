@@ -16,6 +16,12 @@ test('proyecta R con la escala horizontal congelada del gesto', () => {
   assert.equal(p.xMax, 50);
 });
 
+test('detecta proyecciones no representables sin imponer una distancia física máxima', () => {
+  const extremo = { H: 20, R: 1.6e308, zTX: 4, zRX: 8 };
+  assert.equal(GeometriaAcuatica.esValida(extremo), true);
+  assert.equal(GeometriaAcuatica.esRepresentable(extremo), false);
+});
+
 test('convierte coordenadas cliente a viewBox usando el rectángulo renderizado', () => {
   assert.deepEqual(GeometriaAcuatica.desdeCliente(170, 110,
     { left: 10, top: 20, width: 320, height: 180 }), { x: 320, y: 180 });
