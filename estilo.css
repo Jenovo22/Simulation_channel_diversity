@@ -36,7 +36,7 @@ header small {
 header p { max-width: 56rem; color: var(--muted); margin-top: 1rem; }
 main {
   display: grid;
-  grid-template-columns: minmax(16rem, 21rem) minmax(0, 1fr);
+  grid-template-columns: minmax(20rem, 27rem) minmax(0, 1fr);
   gap: 1.5rem;
   padding: 1rem clamp(1rem, 3vw, 3rem) 2rem;
   max-width: 108rem;
@@ -113,13 +113,13 @@ summary { cursor: pointer; color: #19583f; font-weight: 650; padding: .55rem 0; 
 }
 #identidad { background: #edf4ef; padding: .8rem; border-radius: .7rem; }
 
-#cadena {
+:is(#cadena, .cadena-etapas) {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(8.8rem, 1fr));
   gap: .55rem;
   margin: 1.2rem 0;
 }
-#cadena button {
+:is(#cadena, .cadena-etapas) button {
   font-size: .8rem;
   line-height: 1.4;
   text-align: left;
@@ -128,12 +128,12 @@ summary { cursor: pointer; color: #19583f; font-weight: 650; padding: .55rem 0; 
   background: #f0f7f2;
   padding: .65rem;
 }
-#cadena button[data-zona="Canal"] { border-left-color: #ae640d; background: #fff6e9; }
-#cadena button[data-zona="RX"] { border-left-color: #2a649c; background: #eff5fc; }
-#cadena button[data-zona="Evaluación"] { border-left-color: #76517f; background: #f7f1f8; }
-#cadena button[aria-current=step] { outline: 2px solid #203c33; outline-offset: 1px; font-weight: 750; text-decoration: underline; text-underline-offset: .2em; }
-#cadena button:focus-visible { outline: 3px solid #a84a0b; outline-offset: 4px; }
-#cadena button.diversidad { border-top: 2px dashed #76517f; }
+:is(#cadena, .cadena-etapas) button[data-zona="Canal"] { border-left-color: #ae640d; background: #fff6e9; }
+:is(#cadena, .cadena-etapas) button[data-zona="RX"] { border-left-color: #2a649c; background: #eff5fc; }
+:is(#cadena, .cadena-etapas) button[data-zona="Evaluación"] { border-left-color: #76517f; background: #f7f1f8; }
+:is(#cadena, .cadena-etapas) button[aria-current=step] { outline: 2px solid #203c33; outline-offset: 1px; font-weight: 750; text-decoration: underline; text-underline-offset: .2em; }
+:is(#cadena, .cadena-etapas) button:focus-visible { outline: 3px solid #a84a0b; outline-offset: 4px; }
+:is(#cadena, .cadena-etapas) button.diversidad { border-top: 2px dashed #76517f; }
 .nodo {
   display: flex;
   align-items: center;
@@ -191,7 +191,7 @@ a { color: var(--verde); text-underline-offset: .2em; }
   .nodo button { max-width: 100%; width: 100%; }
   .ramas { width: 100%; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
   .comparacion { grid-template-columns: minmax(0, 1fr); }
-  #cadena { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :is(#cadena, .cadena-etapas) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
@@ -204,15 +204,15 @@ a { color: var(--verde); text-underline-offset: .2em; }
 @media (forced-colors: active) {
   body, aside, section, header small, .nodo, .grafica { background: Canvas; color: CanvasText; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   aside, section, header small, .nodo, .grafica, input, select, button { border: 1px solid ButtonText; }
-  #cadena button { background: Canvas; color: ButtonText; border-color: ButtonText; }
-  #cadena button[aria-current=step], .elegido, mark { outline: 3px solid Highlight; }
-  :focus-visible, #cadena button:focus-visible { outline: 3px solid Highlight; }
+  :is(#cadena, .cadena-etapas) button { background: Canvas; color: ButtonText; border-color: ButtonText; }
+  :is(#cadena, .cadena-etapas) button[aria-current=step], .elegido, mark { outline: 3px solid Highlight; }
+  :focus-visible, :is(#cadena, .cadena-etapas) button:focus-visible { outline: 3px solid Highlight; }
   button:disabled { color: GrayText; border-color: GrayText; }
 }
 @media print {
   :root { color: black; background: white; }
   body, header, aside, section { background: white; color: black; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  aside, .acciones, #cadena, details:not([open]), .saltar { display: none; }
+  aside, .acciones, :is(#cadena, .cadena-etapas), details:not([open]), .saltar { display: none; }
   header { padding: 0 0 1rem; }
   main { display: block; padding: 0; }
   section { break-inside: avoid; border-color: #777; border-radius: 0; }
@@ -249,3 +249,19 @@ a { color: var(--verde); text-underline-offset: .2em; }
 .graficas-acusticas th { text-align: left; }
 @media (prefers-reduced-motion: reduce) { .graficas-acusticas * { scroll-behavior: auto !important; transition: none !important; } }
 .graficas-acusticas details { overflow-x: auto; }
+
+/* Shared communication walkthrough; results remain readable in the central column. */
+#experimentoAcuatico > div > section { margin-bottom: 1.5rem; }
+aside section { padding: .75rem; box-shadow: none; }
+aside label, aside summary, aside legend, .seleccion-completa { overflow-wrap: anywhere; white-space: normal; }
+fieldset { min-width: 0; max-width: 100%; }
+textarea { width: 100%; max-width: 100%; font: inherit; }
+.seleccion-completa { display: block; color: var(--muted); font-weight: 400; font-size: .85rem; }
+#experimentoAcuatico table { display: block; max-width: 100%; overflow: auto; }
+#experimentoAcuatico .grafica-svg svg { width: 100%; height: auto; }
+#identidadAcuatica { overflow-wrap: anywhere; background: #edf4ef; padding: .8rem; border-radius: .7rem; }
+.topologia-acuatica { display: flex; flex-wrap: wrap; gap: .6rem; }
+.topologia-acuatica span { border: 1px solid var(--borde); border-radius: .6rem; padding: .4rem .7rem; }
+@media (min-width: 851px) and (max-width: 1100px) {
+  main { grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr); gap: 1rem; }
+}

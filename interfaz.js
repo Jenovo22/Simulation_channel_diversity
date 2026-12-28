@@ -270,3 +270,5 @@ const Aplicacion = (() => {
   return {estado,etapas,configuracion,aplicar,pintar,mover,invalidar,cambiarModo,ejecutarBarrido,cancelar,exportacion,ejemplo,medioCambiado};
 })();
 InterfazAcuatica.iniciar(Aplicacion);
+
+if(typeof RecorridoAcuatico!=='undefined')RecorridoAcuatico.iniciar();

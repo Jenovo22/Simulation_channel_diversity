@@ -31,7 +31,7 @@ function cargar(reloj={setTimeout,clearTimeout}) {
   const context = vm.createContext({ document, console, ...reloj, setInterval, clearInterval, Blob, URL, Option:function(t,v){this.text=t;this.value=v;}, window:{matchMedia:()=>({matches:true})} });
   els.receptorCadenaAcustica.value='desactivado';
   const scriptsOpticos = ['enlace-optico.js','interfaz-optica.js'];
-  for (const name of [...scriptsOpticos,'motor.js','motor-numerico.js','docente.js','grafico.js','geometria-acuatica.js','medio-acuatico.js','fisica-acustica.js','graficas-acusticas.js','canal-acustico.js','perturbaciones-acusticas.js','receptor-acustico.js','combinacion-acustica.js','enlace-acustico-muestras.js','barrido-acustico.js','interfaz-acuatica.js','interfaz.js']) vm.runInContext(fs.readFileSync(name,'utf8'),context,{filename:name});
+  for (const name of [...scriptsOpticos,'motor.js','motor-numerico.js','docente.js','grafico.js','geometria-acuatica.js','medio-acuatico.js','fisica-acustica.js','graficas-acusticas.js','canal-acustico.js','perturbaciones-acusticas.js','receptor-acustico.js','combinacion-acustica.js','enlace-acustico-muestras.js','barrido-acustico.js','recorrido-acuatico.js','interfaz-acuatica.js','interfaz.js']) vm.runInContext(fs.readFileSync(name,'utf8'),context,{filename:name});
   return {els,app:vm.runInContext('Aplicacion',context),context,html};
 }
 
@@ -731,4 +731,86 @@ test('P5-03 cancelar durante un barrido no publica ni deja trabajo pendiente',as
   assert.equal(await pending,false);assert.equal(queue.size,0);
   assert.equal(vm.runInContext('InterfazAcuatica.exportarBarrido()',context),null);
   assert.equal(els.graficaBarridoAcustico.innerHTML,'');
+});
+
+test('central walkthrough keeps 18 blocks and applied acoustic data without rerunning engines', async () => {
+  const {els,app,context}=cargar();
+  els.medio.value='acustico';els.medio.dispatch('change');els.aplicarAcustico.click();
+  assert.equal(els.experimentoAcuatico.hidden,false);
+  assert.equal((els.cadenaAcuatica.innerHTML.match(/data-paso=/g)||[]).length,18);
+  vm.runInContext('RecorridoAcuatico.mover(7)',context);
+  assert.match(els.fichaAcuatica.innerHTML,/Objetivo|Entrada/);
+  assert.match(els.fichaAcuatica.innerHTML,/Coppens|absorción/);
+  const snapshot=JSON.stringify(app.medioAcuatico.acustico.aplicada);
+  els.acusticaT.value='19';els.acusticaT.dispatch('input');
+  assert.match(els.identidadAcuatica.textContent,/borrador|obsoleto/i);
+  els.siguienteAcuatico.click();els.anteriorAcuatico.click();
+  assert.equal(JSON.stringify(app.medioAcuatico.acustico.aplicada),snapshot);
+  els.medio.value='convencional';els.medio.dispatch('change');
+  assert.equal(els.experimentoAcuatico.hidden,true);
+  assert.equal(els.experimentoConvencional.hidden,false);
+});
+
+test('optical walkthrough uses applied OOK observations and labels incompatible QAM stages', () => {
+  const {els,app,context}=cargar();
+  els.medio.value='optico';els.medio.dispatch('change');els.aplicarOptico.click();
+  assert.equal(els.experimentoAcuatico.hidden,false);
+  vm.runInContext('RecorridoAcuatico.mover(3)',context);
+  assert.match(els.fichaAcuatica.innerHTML,/No aplica|no usa I\/Q/);
+  vm.runInContext('RecorridoAcuatico.mover(13)',context);
+  assert.match(els.fichaAcuatica.innerHTML,/umbral|Umbral/);
+  const result=JSON.stringify(app.medioAcuatico.optico.resultado);
+  els.bitsOpticos.value='111';els.bitsOpticos.dispatch('input');
+  assert.match(els.identidadAcuatica.textContent,/borrador|obsoleto/i);
+  assert.equal(JSON.stringify(app.medioAcuatico.optico.resultado),result);
+  els.reiniciarAcuatico.click();
+  assert.match(els.tituloEtapaAcuatica.textContent,/1\/18/);
+});
+
+test('acoustic packet completion updates central evidence and symbol navigation is presentation only', async () => {
+  const {els,app,context}=cargar();
+  els.medio.value='acustico';els.medio.dispatch('change');els.aplicarAcustico.click();els.calcularRutasAcusticas.click();
+  els.formatoCadenaAcustica.value='QPSK';
+  assert.equal(await vm.runInContext('InterfazAcuatica.calcularCadenaMuestrasDesdeUI()',context),true);
+  vm.runInContext('RecorridoAcuatico.mover(0)',context);
+  assert.ok(els.simboloAcuatico.options.length>0);
+  assert.match(els.fichaAcuatica.innerHTML,/00011011/);
+  const before=JSON.stringify(app.enlaceAcustico);
+  els.simboloAcuatico.value='1';els.simboloAcuatico.dispatch('change');els.siguienteAcuatico.click();
+  assert.equal(JSON.stringify(app.enlaceAcustico),before);
+});
+
+
+test('every aquatic stage renders and navigation preserves complete applied model bytes', async () => {
+  const {els,app,context}=cargar();
+  for(const medium of ['acustico','optico']){
+    els.medio.value=medium;els.medio.dispatch('change');
+    if(medium==='acustico'){
+      els.aplicarAcustico.click();els.calcularRutasAcusticas.click();els.formatoCadenaAcustica.value='QPSK';
+      assert.equal(await els.calcularCadenaMuestras.click(),true);
+    }else els.aplicarOptico.click();
+    const before=JSON.stringify(medium==='optico'?app.medioAcuatico.optico:app.enlaceAcustico);
+    for(let step=0;step<18;step++){
+      vm.runInContext(`RecorridoAcuatico.mover(${step})`,context);
+      assert.match(els.fichaAcuatica.innerHTML,/Objetivo/);
+      assert.match(els.fichaAcuatica.innerHTML,/Entrada/);
+      assert.match(els.fichaAcuatica.innerHTML,/Salida/);
+      assert.ok(els.visualEtapaAcuatica.innerHTML.length>0);
+      assert.equal(els.anteriorAcuatico.disabled,step===0);
+      assert.equal(els.siguienteAcuatico.disabled,step===17);
+      assert.equal(JSON.stringify(medium==='optico'?app.medioAcuatico.optico:app.enlaceAcustico),before);
+    }
+  }
+});
+
+test('central acoustic stage uses packet P1 snapshot after a different P1 is applied', async () => {
+  const {els,app,context}=cargar();
+  els.medio.value='acustico';els.medio.dispatch('change');els.aplicarAcustico.click();els.calcularRutasAcusticas.click();
+  els.formatoCadenaAcustica.value='QPSK';assert.equal(await els.calcularCadenaMuestras.click(),true);
+  const range=app.enlaceAcustico.snapshot.p1.valores.R;
+  els.acusticaR.value=String(range+50);els.acusticaR.dispatch('input');els.aplicarAcustico.click();
+  vm.runInContext('RecorridoAcuatico.mover(5)',context);
+  assert.ok(els.fichaAcuatica.innerHTML.includes(`R=${range} m`));
+  assert.ok(!els.fichaAcuatica.innerHTML.includes(`R=${range+50} m`));
+  assert.match(els.identidadAcuatica.textContent,/obsoleto/i);
 });

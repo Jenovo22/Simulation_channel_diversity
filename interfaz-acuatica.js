@@ -59,7 +59,7 @@ const InterfazAcuatica = (() => {
     $('procedenciaAcustica').textContent=`${c.procedencia}${c.modificado?' · Modificado; el restablecimiento es explícito.':''}`;
     renderEstadoAplicada();renderGeometria();actualizarEstadoGraficas();actualizarEstadoRutas();
   }
-  function publicar(){if(aplicacion){aplicacion.medioAcuatico=estado;aplicacion.canalAcustico={borrador:configuracionRutas,aplicada:configuracionRutasAplicada,resultado:resultadoRutas};}}
+  function publicar(){if(aplicacion){aplicacion.medioAcuatico=estado;aplicacion.canalAcustico={borrador:configuracionRutas,aplicada:configuracionRutasAplicada,resultado:resultadoRutas};} if(typeof RecorridoAcuatico!=='undefined')RecorridoAcuatico.actualizar();}
   function renderConfiguracionRutas(){
     $('rhoAguaAcustica').value=String(configuracionRutas.rhoAgua_kg_m3);
     $('fronteraSuperiorAcustica').value=configuracionRutas.fronteraSuperior;
@@ -248,6 +248,7 @@ const InterfazAcuatica = (() => {
     $('cancelarCadenaMuestras').disabled=!ejecucionPaquete;
     $('exportarReceptorAcustico').disabled=Boolean(estado.medioActivo!=='acustico'||ejecucionPaquete||obsoleto||!paquetePublicado?.resultado.receptor);
     $('estadoCadenaMuestras').textContent=mensaje+(obsoleto?' · El resultado anterior está obsoleto.':'');
+    if(typeof RecorridoAcuatico!=='undefined')RecorridoAcuatico.actualizar();
   }
   function exportarReceptor(){
     if(!paquetePublicado?.resultado.receptor||!paqueteVigente(paquetePublicado)||ejecucionPaquete||estado.medioActivo!=='acustico')
