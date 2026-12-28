@@ -35,7 +35,7 @@ const RecorridoAcuatico = (() => {
       ['Recepción directa', `${f(obs?.corriente_A)} A`, 'No aplica combinación multirrama ni ecualización QAM en este enlace óptico.', 'Una apertura RX; no se simula Alamouti.'],
       ['Decisión por umbral', `${f(obs?.corriente_A)} A`, `Comparar con umbral ${f(r?.umbral_A)} A; sin señal útil no se decide.`, obs?.decision == null ? 'Decisión no disponible.' : `Bit decidido: ${obs.decision}`],
       ['Demapeo OOK', obs?.decision == null ? 'Sin decisión' : String(obs.decision), 'La decisión binaria ya es el bit; no hay etiqueta Gray multibit.', obs?.decision == null ? 'No disponible' : String(obs.decision)],
-      ['Bits recuperados', bits, 'Concatenar decisiones disponibles, sin usar TX para corregirlas.', r?.metricas ? r.observaciones.map(x=>x.decision).join('') : 'Sin señal útil: no disponible'],
+      ['Bits recuperados', r?.metricas ? r.observaciones.map(x=>x.decision).join('') : 'Sin decisiones disponibles.', 'Concatenar decisiones disponibles, sin usar TX para corregirlas.', r?.metricas ? r.observaciones.map(x=>x.decision).join('') : 'Sin señal útil: no disponible'],
       ['Métricas ópticas', r?.metricas ? `${r.metricas.n} bits observados` : null, 'BER=errores/N del paquete, no predicción de campo.', r?.metricas ? `${r.metricas.errores}/${r.metricas.n}; BER=${f(r.metricas.ber)}` : 'BER no disponible.'],
       ['Evidencia y límites', r?.procedencia, 'Un paquete sintético no demuestra calibración ni ganancia experimental.', '0/N no prueba BER nula. Ver histograma y observaciones debajo.']
     ] : [
@@ -98,7 +98,7 @@ const RecorridoAcuatico = (() => {
     $('simboloAcuatico').value=String(simbolo);$('simboloAcuatico').disabled=!count;
     const stale=optico?JSON.stringify(estado.optico.borrador)!==JSON.stringify(estado.optico.aplicada):
       Boolean(paquete?.obsoleto || (estado.acustico.aplicada&&JSON.stringify(estado.acustico.borrador.valores)!==JSON.stringify(estado.acustico.aplicada.valores)));
-    $('identidadAcuatica').textContent=`${optico?'Óptico · OOK NRZ IM/DD':'Acústico · QAM a ritmo de muestra'} · ${result?'Paquete aplicado':'Sin paquete aplicado'}${stale?' · OBSOLETO: borrador sin aplicar; se conserva el último resultado.':''}`;
+    $('identidadAcuatica').textContent=`${optico?'Óptico · OOK NRZ IM/DD':'Acústico · QAM a ritmo de muestra'} · ${result?'Paquete aplicado':'Sin paquete aplicado'}${stale?' · OBSOLETO: la configuración actual difiere de la del resultado; se conserva el último resultado aplicado.':''}`;
     $('topologiaAcuatica').innerHTML=(optico?['Bits → OOK','Haz → Beer–Lambert','Fotodetección → umbral','Bits → evaluación']:['Bits → QAM → RRC TX','Rutas → pérdidas → perturbaciones','RRC RX → CSI → recepción','Bits → evaluación']).map(x=>`<span>${Grafico.esc(x)}</span>`).join('');
     $('cadenaAcuatica').innerHTML=Docente.etapas.map(([nombre,zona],i)=>`<button type="button" data-paso="${i}" data-zona="${zona}" aria-current="${i===paso?'step':'false'}">${i+1}. ${Grafico.esc(nombre)}</button>`).join('');
     const d=ficha(medio,estado,paquete,simbolo),esc=Grafico.esc;

@@ -814,3 +814,31 @@ test('central acoustic stage uses packet P1 snapshot after a different P1 is app
   assert.ok(!els.fichaAcuatica.innerHTML.includes(`R=${range+50} m`));
   assert.match(els.identidadAcuatica.textContent,/obsoleto/i);
 });
+
+test('obsolete packet notice covers an applied configuration without falsely calling it unapplied', async () => {
+  const {els,app}=cargar();
+  els.medio.value='acustico';els.medio.dispatch('change');els.aplicarAcustico.click();els.calcularRutasAcusticas.click();
+  els.formatoCadenaAcustica.value='QPSK';await els.calcularCadenaMuestras.click();
+  const result=JSON.stringify(app.enlaceAcustico.resultado);
+  els.acusticaR.value=String(app.enlaceAcustico.snapshot.p1.valores.R+50);els.acusticaR.dispatch('input');els.aplicarAcustico.click();
+  assert.match(els.identidadAcuatica.textContent,/obsoleto/i);
+  assert.doesNotMatch(els.identidadAcuatica.textContent,/borrador sin aplicar/i);
+  assert.equal(JSON.stringify(app.enlaceAcustico.resultado),result);
+});
+
+test('optical recovered-bit input comes from receiver decisions even with errors or absent signal', () => {
+  const {els,app,context}=cargar();
+  els.medio.value='optico';els.medio.dispatch('change');
+  els.bitsOpticos.value='01010101';els.bitsOpticos.dispatch('input');
+  els.varianzaOptica.value='1';els.varianzaOptica.dispatch('input');els.aplicarOptico.click();
+  const r=app.medioAcuatico.optico.resultado;
+  assert.ok(r.metricas.errores>0,'Deterministic fixture must contain observed errors');
+  const received=r.observaciones.map(o=>o.decision).join('');
+  const snapshot=JSON.stringify(r);
+  vm.runInContext('RecorridoAcuatico.mover(15)',context);
+  assert.ok(els.fichaAcuatica.innerHTML.includes(`<h3>Entrada</h3><p>${received}</p>`));
+  assert.equal(JSON.stringify(app.medioAcuatico.optico.resultado),snapshot);
+  els.alineacionOptica.value='0';els.alineacionOptica.dispatch('input');els.aplicarOptico.click();
+  vm.runInContext('RecorridoAcuatico.mover(15)',context);
+  assert.match(els.fichaAcuatica.innerHTML,/<h3>Entrada<\/h3><p>Sin decisiones disponibles\.<\/p>/);
+});

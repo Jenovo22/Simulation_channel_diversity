@@ -19,7 +19,7 @@ Los canales conservan los 18 bloques de comunicación del recorrido convencional
 | Recepción | CSI, compensación/combinar según técnica | CSI opcional y métodos con sus hipótesis | Fotodetección y umbral asistido por modelo |
 | Evidencia | Conteos y métricas convencionales | Paquete y receptor opcional, comparación estática acotada | Observaciones, corriente, decisiones y BER si hay señal útil |
 
-La referencia TX solo se usa para evaluación, no para corregir decisiones. Los borradores se identifican como pendientes u obsoletos; no sustituyen resultados aplicados. Los datos no calculados se muestran como pendientes/no aplicables, nunca como cero.
+La referencia TX solo se usa para evaluación, no para corregir decisiones. Los cambios de configuración se identifican como pendientes u obsoletos; aplicar parámetros nuevos tampoco sustituye un paquete anterior. En recuperación óptica, la entrada son las decisiones RX, no la referencia TX. Los datos no calculados se muestran como pendientes/no aplicables, nunca como cero.
 
 ## Presentación y preservación
 
