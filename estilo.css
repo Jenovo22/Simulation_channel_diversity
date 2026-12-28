@@ -219,3 +219,24 @@ a { color: var(--verde); text-underline-offset: .2em; }
   .grafica, pre, math, .tablaDesplazable { max-height: none; overflow: visible; }
   footer { background: white; color: black; }
 }
+
+/* Geometric editor: opaque scientific surface, visible keyboard focus and touch-safe handles. */
+.geometria-acustica {
+  display: block;
+  width: min(100%, 42rem);
+  height: auto;
+  margin-block: 0.75rem;
+  background: #f5f7f8;
+  border: 1px solid #667085;
+  border-radius: 0.5rem;
+  touch-action: none;
+}
+.geometria-acustica .linea-superficie { stroke: #167d9a; stroke-width: 4; }
+.geometria-acustica .linea-fondo { stroke: #75523a; stroke-width: 3; stroke-dasharray: 8 5; }
+.geometria-acustica .linea-separacion { stroke: #475467; stroke-width: 2; stroke-dasharray: 5 4; }
+.geometria-acustica .sensor-geometria { cursor: grab; outline: none; }
+.geometria-acustica .sensor-geometria:active { cursor: grabbing; }
+.geometria-acustica .sensor-geometria circle { fill: #0d5f83; stroke: #ffffff; stroke-width: 3; }
+.geometria-acustica .sensor-geometria text { fill: #101828; font-size: 14px; font-weight: 700; }
+.geometria-acustica .sensor-geometria:focus-visible circle { stroke: #f79009; stroke-width: 5; }
+@media (prefers-reduced-motion: reduce) { .geometria-acustica * { transition: none !important; } }

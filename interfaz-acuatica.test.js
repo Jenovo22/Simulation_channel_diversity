@@ -3,22 +3,27 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 class Elemento {
-  constructor(value = '') { this.value = value; this.innerHTML = ''; this.textContent = ''; this.disabled = false; this.hidden = false; this.checked = false; this.listeners = {}; this.options = []; this.dataset = {}; }
-  addEventListener(tipo, fn) { this.listeners[tipo] = fn; }
+  constructor(value = '') { this.value = value; this.innerHTML = ''; this.textContent = ''; this.disabled = false; this.hidden = false; this.checked = false; this.listeners = {}; this.options = []; this.dataset = {}; this.attributes = {}; this.capture = null; this.rect = { left: 0, top: 0, width: 640, height: 360 }; }
+  addEventListener(tipo, fn) { (this.listeners[tipo] ||= []).push(fn); }
+  setAttribute(k, v) { this.attributes[k] = String(v); }
+  getAttribute(k) { return this.attributes[k] ?? null; }
+  getBoundingClientRect() { return this.rect; }
+  setPointerCapture(id) { this.capture = id; }
+  releasePointerCapture(id) { if (this.capture === id) this.capture = null; }
   replaceChildren(...xs) { this.options = xs; }
-  dispatch(tipo) { return this.listeners[tipo]?.({ target: this, preventDefault() {} }); }
+  dispatch(tipo, extra = {}) { let out; for (const fn of this.listeners[tipo] || []) out = fn({ target: this, currentTarget: this, preventDefault() {}, ...extra }); return out; }
   click() { return this.dispatch('click'); }
 }
 function cargar() {
   const html = fs.readFileSync('index.html', 'utf8'), els = {};
-  for (const m of html.matchAll(/<(input|select|button|div|p|section|nav|h2|progress|form|article|output)[^>]*\bid="([^"]+)"[^>]*>/g)) {
+  for (const m of html.matchAll(/<(input|select|button|div|p|section|nav|h2|progress|form|article|output|svg|g|circle|line|text)[^>]*\bid="([^"]+)"[^>]*>/g)) {
     const value = m[0].match(/\bvalue="([^"]*)"/)?.[1] || '';
     els[m[2]] = new Elemento(value); els[m[2]].id = m[2];
   }
   for (const [id, value] of Object.entries({formato:'QPSK',fuente:'manual',canal:'ideal',tecnica:'SISO',eje:'Es/N0',csi:'perfecta',modo:'didactico',comparacion:'recursos',medio:'convencional'})) if (els[id]) els[id].value = value;
   const document = { getElementById:id=>els[id], createElement:()=>new Elemento(), addEventListener(){} };
   const context = vm.createContext({ document, console, setTimeout, clearTimeout, setInterval, clearInterval, Blob, URL, Option:function(t,v){this.text=t;this.value=v;}, window:{matchMedia:()=>({matches:true})} });
-  for (const name of ['motor.js','motor-numerico.js','docente.js','grafico.js','medio-acuatico.js','fisica-acustica.js','interfaz-acuatica.js','interfaz.js']) vm.runInContext(fs.readFileSync(name,'utf8'),context,{filename:name});
+  for (const name of ['motor.js','motor-numerico.js','docente.js','grafico.js','geometria-acuatica.js','medio-acuatico.js','fisica-acustica.js','interfaz-acuatica.js','interfaz.js']) vm.runInContext(fs.readFileSync(name,'utf8'),context,{filename:name});
   return {els,app:vm.runInContext('Aplicacion',context),context,html};
 }
 
@@ -143,4 +148,77 @@ test('profundidad representativa fuera de dominio rechaza aplicación sin reempl
   assert.equal(els.absorcionResultado.textContent, absorptionBefore);
   assert.equal(app.medioAcuatico.acustico.borrador.valores.H, 10000);
   assert.match(els.avisoAcustico.textContent, /z_representativa/i);
+});
+
+
+test('fondo es editable como cadena y el preset lo restaura sin convertirlo en número', () => {
+  const { els, app } = cargar();
+  els.medio.value='acustico'; els.medio.dispatch('change');
+  assert.equal(els.acusticaFondo.value, 'Rocoso');
+  els.acusticaFondo.value='Arenoso'; els.acusticaFondo.dispatch('input');
+  assert.equal(app.medioAcuatico.acustico.borrador.valores.fondo, 'Arenoso');
+  assert.equal(typeof app.medioAcuatico.acustico.borrador.valores.fondo, 'string');
+  assert.equal(els.perfilAcustico.value, 'personalizado');
+  els.restablecerAcustico.click();
+  assert.equal(els.acusticaFondo.value, 'Rocoso');
+});
+
+test('editar una profundidad sincroniza el SVG con el borrador y las etiquetas de escala', () => {
+  const { els } = cargar();
+  els.medio.value='acustico'; els.medio.dispatch('change');
+  els.acusticaH.value='20'; els.acusticaH.dispatch('input');
+  els.acusticaR.value='40'; els.acusticaR.dispatch('input');
+  els.acusticaZtx.value='4'; els.acusticaZtx.dispatch('input');
+  els.acusticaZrx.value='8'; els.acusticaZrx.dispatch('input');
+  assert.equal(els.txHandle.getAttribute('transform'), 'translate(70 105.6)');
+  assert.equal(els.rxHandle.getAttribute('transform'), 'translate(502 155.2)');
+  assert.match(els.exageracionGeometria.textContent, /exageración vertical/i);
+});
+
+test('el arrastre de RX actualiza R y zRX y el de TX solo cambia zTX', () => {
+  const { els } = cargar();
+  els.medio.value='acustico'; els.medio.dispatch('change');
+  els.acusticaH.value='20'; els.acusticaH.dispatch('input');
+  els.acusticaR.value='40'; els.acusticaR.dispatch('input');
+  els.acusticaZtx.value='4'; els.acusticaZtx.dispatch('input');
+  els.acusticaZrx.value='8'; els.acusticaZrx.dispatch('input');
+  const [,x,y]=els.rxHandle.getAttribute('transform').match(/translate\(([-0-9.]+) ([-0-9.]+)\)/);
+  els.rxHandle.dispatch('pointerdown',{pointerId:7,clientX:Number(x),clientY:Number(y)});
+  assert.equal(els.rxHandle.capture, 7);
+  els.geometriaAcustica.dispatch('pointermove',{pointerId:7,clientX:Number(x)+13.5,clientY:Number(y)+12.4});
+  els.geometriaAcustica.dispatch('pointerup',{pointerId:7});
+  assert.equal(els.acusticaR.value, '41.25');
+  assert.equal(els.acusticaZrx.value, '9');
+  const [, ,txY]=els.txHandle.getAttribute('transform').match(/translate\(([-0-9.]+) ([-0-9.]+)\)/);
+  els.txHandle.dispatch('pointerdown',{pointerId:8,clientX:70,clientY:Number(txY)});
+  els.geometriaAcustica.dispatch('pointermove',{pointerId:8,clientX:400,clientY:Number(txY)-12.4});
+  els.geometriaAcustica.dispatch('pointerup',{pointerId:8});
+  assert.ok(Math.abs(Number(els.acusticaZtx.value)-3) <= 16*Number.EPSILON*3);
+  assert.equal(els.txHandle.getAttribute('transform').split(' ')[0], 'translate(70');
+});
+
+test('sensores enfocables admiten teclado, rechazan fuera de dominio y conservan la aplicación previa', () => {
+  const { els, app } = cargar();
+  els.medio.value='acustico'; els.medio.dispatch('change');
+  els.acusticaH.value='20'; els.acusticaH.dispatch('input');
+  els.acusticaR.value='40'; els.acusticaR.dispatch('input');
+  els.acusticaZtx.value='4'; els.acusticaZtx.dispatch('input');
+  els.acusticaZrx.value='8'; els.acusticaZrx.dispatch('input');
+  els.aplicarAcustico.click();
+  const applied=JSON.stringify(app.medioAcuatico.acustico.aplicada);
+  els.rxHandle.dispatch('keydown',{key:'ArrowRight'});
+  assert.equal(els.acusticaR.value, '41');
+  els.rxHandle.dispatch('keydown',{key:'ArrowDown'});
+  assert.equal(els.acusticaZrx.value, '9');
+  els.txHandle.dispatch('keydown',{key:'ArrowLeft'});
+  assert.match(els.avisoGeometriaAcustica.textContent,/TX.*no tiene.*movimiento horizontal/i);
+  els.acusticaZtx.value='1'; els.acusticaZtx.dispatch('input');
+  els.txHandle.dispatch('keydown',{key:'ArrowUp'});
+  assert.equal(els.acusticaZtx.value, '1');
+  assert.match(els.avisoGeometriaAcustica.textContent,/Movimiento rechazado/i);
+  els.acusticaH.value='5'; els.acusticaH.dispatch('input');
+  assert.equal(app.medioAcuatico.acustico.borrador.valores.H,5);
+  assert.equal(JSON.stringify(app.medioAcuatico.acustico.aplicada),applied);
+  assert.match(els.estadoGeometriaAcustica.textContent,/obsoleta|no calculable/i);
+  assert.match(els.txHandle.getAttribute('aria-label'),/obsoleta|aplicada/i);
 });
