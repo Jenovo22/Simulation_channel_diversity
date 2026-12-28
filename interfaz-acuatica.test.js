@@ -23,7 +23,7 @@ function cargar() {
   for (const [id, value] of Object.entries({formato:'QPSK',fuente:'manual',canal:'ideal',tecnica:'SISO',eje:'Es/N0',csi:'perfecta',modo:'didactico',comparacion:'recursos',medio:'convencional'})) if (els[id]) els[id].value = value;
   const document = { getElementById:id=>els[id], createElement:()=>new Elemento(), addEventListener(){} };
   const context = vm.createContext({ document, console, setTimeout, clearTimeout, setInterval, clearInterval, Blob, URL, Option:function(t,v){this.text=t;this.value=v;}, window:{matchMedia:()=>({matches:true})} });
-  for (const name of ['motor.js','motor-numerico.js','docente.js','grafico.js','geometria-acuatica.js','medio-acuatico.js','fisica-acustica.js','graficas-acusticas.js','interfaz-acuatica.js','interfaz.js']) vm.runInContext(fs.readFileSync(name,'utf8'),context,{filename:name});
+  for (const name of ['motor.js','motor-numerico.js','docente.js','grafico.js','geometria-acuatica.js','medio-acuatico.js','fisica-acustica.js','graficas-acusticas.js','canal-acustico.js','interfaz-acuatica.js','interfaz.js']) vm.runInContext(fs.readFileSync(name,'utf8'),context,{filename:name});
   return {els,app:vm.runInContext('Aplicacion',context),context,html};
 }
 
@@ -355,4 +355,67 @@ test('cada curva Coppens separa variable y parámetros fijos con unidades; c(z) 
     assert.doesNotMatch(html,new RegExp(`Parámetros fijos:[^<]*${forbidden}`));
     if(axis==='z')assert.match(html,/sensibilidad.*dominio.*no describe columna H/i);
   }
+});
+
+
+test('P2-01 routes expose editable material assumptions and accessible calculated path data', () => {
+  const {els, html} = cargar();
+  for (const id of ['rhoAguaAcustica','fronteraSuperiorAcustica','materialFondoRuta','rhoFondoAcustico','cFondoAcustico','numeroRebotesAcusticos','calcularRutasAcusticas','estadoRutasAcusticas','datosRutasAcusticas','diagramaRutasAcusticas']) assert.ok(els[id], `missing P2 route control/result ${id}`);
+  assert.match(html, /densidad del agua.*kg\/m³/i);
+  assert.match(html, /press|presión liberada/i);
+  els.medio.value='acustico'; els.medio.dispatch('change');
+  els.aplicarAcustico.click();
+  els.calcularRutasAcusticas.click();
+  assert.match(els.estadoRutasAcusticas.textContent,/calculadas.*configuración aplicada/i);
+  assert.match(els.datosRutasAcusticas.innerHTML,/directa/i);
+  assert.match(els.datosRutasAcusticas.innerHTML,/superficie/i);
+  assert.match(els.datosRutasAcusticas.innerHTML,/fondo/i);
+  assert.match(els.datosRutasAcusticas.innerHTML,/retardo.*s/i);
+  assert.match(els.datosRutasAcusticas.innerHTML,/Γ|coeficiente de presión/i);
+  assert.match(els.datosRutasAcusticas.innerHTML,/\|Γ\|²/i);
+  assert.match(els.diagramaRutasAcusticas.innerHTML,/<svg/i);
+  assert.doesNotMatch(els.datosRutasAcusticas.innerHTML,/BER calculada|ruido añadido|fading generado/i);
+});
+
+test('P2-01 path snapshots stay visibly stale and intact until a valid recompute', () => {
+  const {els, app} = cargar();
+  els.medio.value='acustico'; els.medio.dispatch('change');
+  els.aplicarAcustico.click(); els.calcularRutasAcusticas.click();
+  const previous=els.datosRutasAcusticas.innerHTML;
+  els.acusticaT.value='36'; els.acusticaT.dispatch('input');
+  assert.match(els.estadoRutasAcusticas.textContent,/obsolet|borrador/i);
+  assert.equal(els.datosRutasAcusticas.innerHTML,previous);
+  els.aplicarAcustico.click();
+  assert.equal(els.datosRutasAcusticas.innerHTML,previous);
+  assert.equal(app.medioAcuatico.acustico.aplicada.valores.T,20);
+  assert.match(els.estadoRutasAcusticas.textContent,/obsolet|borrador/i);
+  els.acusticaT.value='20'; els.acusticaT.dispatch('input');
+  els.calcularRutasAcusticas.click();
+  assert.match(els.estadoRutasAcusticas.textContent,/calculadas.*configuración aplicada/i);
+});
+
+test('editing any reflection control marks paths stale instead of silently applying it', () => {
+  const {els} = cargar();
+  els.medio.value='acustico'; els.medio.dispatch('change');
+  els.aplicarAcustico.click(); els.calcularRutasAcusticas.click();
+  const previous=els.datosRutasAcusticas.innerHTML;
+  els.numeroRebotesAcusticos.value='2'; els.numeroRebotesAcusticos.dispatch('input');
+  assert.match(els.estadoRutasAcusticas.textContent,/obsolet|borrador/i);
+  assert.equal(els.datosRutasAcusticas.innerHTML,previous);
+  els.calcularRutasAcusticas.click();
+  assert.match(els.datosRutasAcusticas.innerHTML,/superficie.*fondo|fondo.*superficie/i);
+});
+
+test('P2-01 records selected surface and editable bottom material assumptions in path data', () => {
+  const {els, app} = cargar();
+  els.medio.value='acustico'; els.medio.dispatch('change');
+  els.aplicarAcustico.click();
+  els.fronteraSuperiorAcustica.value='agua-aire'; els.fronteraSuperiorAcustica.dispatch('change');
+  els.materialFondoRuta.value='limo'; els.materialFondoRuta.dispatch('change');
+  assert.equal(app.canalAcustico.borrador.rhoFondo_kg_m3,1700);
+  assert.equal(app.canalAcustico.borrador.cFondo_mps,1575);
+  els.calcularRutasAcusticas.click();
+  assert.match(els.datosRutasAcusticas.innerHTML,/agua–aire/i);
+  assert.match(els.datosRutasAcusticas.innerHTML,/Limo/i);
+  assert.doesNotMatch(els.datosRutasAcusticas.innerHTML,/superficie: Γ=-1/);
 });

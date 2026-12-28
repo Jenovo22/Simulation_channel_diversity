@@ -39,11 +39,22 @@ P1 deja configuración acústica, geometría, Coppens, absorción y gráficas ca
 
 ### P2-01 — Geometría de rutas y coeficientes complejos de reflexión
 
-- **Estado:** pendiente.
-- **Ruta/evidencia:** escritor delegado; modelo de imágenes, interfaces, materiales y geometría tiene varias funciones puras, UI/tabla de caminos, pruebas y documentación cruzadas.
+- **Estado:** completado localmente; P2 queda abierto hasta P2-02.
+- **Ruta/evidencia:** escritor delegado; modelo de imágenes, interfaces, materiales y geometría cruza funciones puras, UI/tabla de caminos, pruebas y documentación.
+- **Contrato preregistrado:** `docs/modelos-acusticos-p2.md` fija fuentes, unidades, convención temporal, raíz física evanescente, dominios, tope de cuatro rebotes, fixtures analíticos y tolerancia de redondeo antes de escribir/ejecutar pruebas.
+- **Checklist:**
+  - [x] Fijar ecuaciones, unidades, casos de borde y fixtures con justificación previa.
+  - [x] Añadir primero pruebas puras y de integración UI; observar RED por módulo ausente antes de implementar.
+  - [x] Implementar rutas/imágenes, reflexión compleja y cálculo de retardos, sin transferencia de P2-02.
+  - [x] Integrar configuración y visualización accesible desde snapshots aplicados; preservar borrador/aplicación.
+  - [x] Ejecutar matriz focal y regresión completa; actualizar evidencia/rollback y cerrar commit convencional.
 - **Trabajo:** habilitar rutas directas y reflexiones especulares de superficie/fondo en medio homogéneo; posiciones y longitudes por imágenes, puntos de reflexión, ángulos desde normal, retardo absoluto y relativo; coeficientes complejos de presión dependientes de impedancia `Z=ρc`, con fase y convención temporal explícitas. Usar datos representativos de materiales editables como supuestos, no mediciones. Tratar transmisión evanescente con raíz física compleja y evitar NaN; para frontera aire-agua admitir Γ≈−1 o impedancia según selector. Etiquetar aproximación fluida de sedimento/roca, pérdida extra configurada y límites de orillas/estratificación. Incluir una configuración de una reflexión por borde y una manera acotada/rotulada de seleccionar rebotes adicionales; nunca dibujar transmisión propagante en caso evanescente.
 - **Aceptación/prueba:** interfaces idénticas Γ=0; aire/agua normal ≈−1 bajo convención seleccionada; reflexión total ideal conserva `|Γ|=1`; caso crítico/evanescente finito y con fase definida. Para `H=20,R=40,zTX=4,zRX=8`, verificar `d0=√1616`, `ds=√1744`, `db=√2384`, `d0` menor, puntos/ángulos y retardo `d/c`. La UI muestra ruta, frontera, longitud [m], ángulo, retardo [s], Γ complejo/|Γ|²/fase y datos/tablas accesibles; no usa rayos para BER aún.
 - **Rollback:** retirar solo modelo/reflexión, UI, tests y documentación P2-01; conservar P1 y APIs convencionales.
+- **Evidencia observada:** `node canal-acustico.test.js` 6/6; `node interfaz-acuatica.test.js` 24/24; diez runners individuales suman 90/90; `node --test` 90/90; `node --check` en los cinco JS nuevos/modificados y `git diff --check` sin errores. La primera matriz completa encontró que el harness convencional cargaba `interfaz-acuatica.js` sin cargar su nueva dependencia clásica `canal-acustico.js`; se corrigió únicamente el orden/lista del harness, sin cambiar aserciones ni umbrales, y la regresión pasó 14/14.
+- **TDD:** RED inicial de motor/UI por módulo todavía inexistente; pruebas puras e integración quedaron verdes tras implementación. Un fixture de impedancia se corrigió al valor analítico `0.411764705882353`, y se alinearon nombres de campos con la API durante la preparación del test; no se relajaron criterios ni tolerancias. Se añadió rechazo explícito para imágenes reflejadas cuyo resultado excede representación finita, evitando descartar rutas silenciosamente.
+- **Límites:** tabla y SVG provienen del snapshot aplicado y exponen supuestos de materiales; pruebas son DOM simulado, no revisión visual de navegador ni validación/calibración de campo. No se modela transferencia, pérdida por distancia, absorción por ruta, waveform, ruido, BER ni óptica.
+- **Commit:** pendiente de registrar tras confirmar hash del commit convencional.
 - **Forecast:** 350–500 líneas; corte se revisa una sola vez si crece naturalmente.
 
 ### P2-02 — Transferencia acústica determinista, pérdidas y retardo fraccionario
@@ -58,8 +69,8 @@ P1 deja configuración acústica, geometría, Coppens, absorción y gráficas ca
 ### P3-01 — Canal acústico SISO a ritmo de muestra y estado de paquete
 
 - **Estado:** pendiente.
-- **Ruta/evidencia:** escritor delegado; nuevo motor waveform, adaptación de señal, stateful batching, interfaz y pruebas de integración.
-- **Trabajo:** cadena acústica `bits → Gray QAM → RRC TX → canal sample-rate → Rx` separada del `Numerico` convencional a ritmo de símbolo. Definir `Rs`, entero `sps`, `Fs=Rs·sps`, roll-off/span, energía de pulso, group delay, convención de fase/baseband, muestras por bloque y límites de cómputo. Reusar RRC solo si el contrato existente se verifica compatible; declarar diferencias. Retardos físicos fraccionarios por ruta a tasa de muestra. Conservar estado en streaming/lotes o usar guardas y marcar bloques independientes, sin pérdida escondida de cola o memoria. Determinista inicial, sin fading/noise ni diversidad. La UI muestra waveform/IQ/pulsos/guardas, tiempo físico y de símbolo separados y ruta efectiva.
+- **Ruta/evidencia:** escritor delegado; nuevo motor de forma de onda, adaptación de señal, estado entre lotes, interfaz y pruebas de integración.
+- **Trabajo:** cadena acústica `bits → Gray QAM → RRC TX → canal ritmo de muestra → Rx` separada del `Numerico` convencional a ritmo de símbolo. Definir `Rs`, entero `sps`, `Fs=Rs·sps`, roll-off/extensión, energía de pulso, retardo de grupo, convención de fase/baseband, muestras por bloque y límites de cómputo. Reusar RRC solo si el contrato existente se verifica compatible; declarar diferencias. Retardos físicos fraccionarios por ruta a tasa de muestra. Conservar estado en streaming/lotes o usar guardas y marcar bloques independientes, sin pérdida escondida de cola o memoria. Determinista inicial, sin fading/ruido ni diversidad. La UI muestra forma de onda/IQ/pulsos/guardas, tiempo físico y de símbolo separados y ruta efectiva.
 - **Preregistro/aceptación:** justificar límites computacionales antes de código; definir comparación de energía y varianza en punto de referencia. Ruta unitaria sin ruido/retardo recupera idealmente; retardo entero/fractional coincide con fixtures/interpolador; RRC ideal presenta delay/colas calculados; lotificar no cambia resultado respecto a procesamiento continuo bajo mismo estado o guardas documentadas; cancelar trabajo no bloquea navegación. No llamar al FIR convencional “canal físico”.
 - **Rollback:** retirar solo motor/estado SISO y sus wiring/UI/tests/docs, conservando P2 determinista.
 - **Forecast:** 350–550 líneas; no reducir precisión ni tests para aproximar 400.
@@ -68,15 +79,15 @@ P1 deja configuración acústica, geometría, Coppens, absorción y gráficas ca
 
 - **Estado:** pendiente; se ejecuta después de P3-01.
 - **Ruta/evidencia:** escritor delegado; generadores/PSD/state, interfaz y pruebas estocásticas deben compartir preregistro.
-- **Trabajo:** g=1, Rayleigh complejo unitario, Rician con K lineal/convenciones y media coherente, y correlación temporal (p. ej. AR(1) estacionaria solo con referencia/hipótesis explícitas); no asignar parámetros ambientales inventados. Doppler estrecho `fD≈(vr/c)fc`, signo acercándose positivo y, si se aprueba por ancho de banda/duración, escalamiento temporal o τ(t) variable sin doble conteo. AWGN y PSD tipo Wenz con componentes convertidas a potencia lineal y frecuencia válida positiva; ruido coloreado con normalización declarada al sample-rate/RRC. Semillas/streams independientes de bits, canal, ruido y pilotos. No añadir RX diversity.
+- **Trabajo:** g=1, Rayleigh complejo unitario, Rician con K lineal/convenciones y media coherente, y correlación temporal (p. ej. AR(1) estacionaria solo con referencia/hipótesis explícitas); no asignar parámetros ambientales inventados. Doppler estrecho `fD≈(vr/c)fc`, signo acercándose positivo y, si se aprueba por ancho de banda/duración, escalamiento temporal o τ(t) variable sin doble conteo. AWGN y PSD tipo Wenz con componentes convertidas a potencia lineal y frecuencia válida positiva; ruido coloreado con normalización declarada al ritmo de muestra/RRC. Semillas/streams independientes de bits, canal, ruido y pilotos. No añadir RX diversity.
 - **Preregistro/aceptación:** documentar distribución/PSD/energía/covarianza, convención de signo, rango y variación antes de las pruebas, con método y tolerancia estadística justificados. K=0 reproduce Rayleigh; la energía media unitaria se verifica con ensayo determinista justificable; `fc=20 kHz,c=1500,v=1 m/s` aproxima 13.3333 Hz y v=0 es identidad; componentes PSD suman linealmente; la misma semilla/configuración reproduce las mismas muestras; se comprueba la varianza tras el filtro de recepción sin convertir indebidamente SNR por muestra. Sin BER “física” ni datos ambientales calibrados.
-- **Rollback:** retirar apenas modelos aleatórios/Doppler/ruído e configuração/UI/tests/docs, deixando P3-01 determinista.
-- **Forecast:** 350–550 linhas.
+- **Rollback:** retirar solo los modelos aleatorios, Doppler y ruido con su configuración/UI/tests/docs; conservar P3-01 determinista.
+- **Forecast:** 350–550 líneas.
 
 ### P3-03 — Sincronización, CSI, ecualización y métricas SISO
 
 - **Estado:** pendiente.
-- **Ruta/evidencia:** escritor delegado; receiver, estimación, métricas y visualización requieren contrato conjunto y pruebas de recuperación/error.
+- **Ruta/evidencia:** escritor delegado; receptor, estimación, métricas y visualización requieren contrato conjunto y pruebas de recuperación/error.
 - **Trabajo:** sincronía/alineación/compensación Doppler según modelo, filtro adaptado, muestreo, pilotos observados y presupuesto, CSI perfecta solo como hipótesis explícita, estimación/equalización sin usar bits útiles como referencia secreta. Comparar sin equalizador, ZF/FIR regularizado y MMSE únicamente cuando canal/covarianza/ruido/retardos están definidos; distinguir métodos. Mostrar CIR/TVIR, H(f), PDP, EVM, BER/SER, SNR/EsN0/EbN0 y tasa útil/overhead según referencias declaradas. Ceros reportados como 0/N con incertidumbre aplicable, nunca BER artificial. Aún SISO.
 - **Aceptación/prueba:** caso ideal recupera entrada; ruta/ruido/eco analítico da salida esperada y evidencia ISI/ecualización; pilotos son realmente transmitidos/observados; no usa payload real como verdad; sincronización no duplica Doppler; resultados y exportaciones comparten misma configuración/semilla, N/errores/condición de modelo. Para BER preregistrar benchmark analítico y criterio estadístico antes de observar curvas; no declarar comparación externa si no es equivalente.
 - **Rollback:** retirar receptor/estimación/métricas/UI/tests/docs, conservando motor SISO determinista/aleatorio de P3-01/02.
@@ -95,19 +106,19 @@ P1 deja configuración acústica, geometría, Coppens, absorción y gráficas ca
 
 - **Estado:** pendiente; depende de P3-03 y de interfaces de canal.
 - **Ruta/evidencia:** escritor delegado; amplía configuración geométrica, respuesta por RX, preserva el flujo RX1 y agrega pruebas de no-regresión.
-- **Trabajo:** 2–4 RX, posiciones propias dentro de dominio, distancia/rutas/CIR por receptor, correlación espacial como parámetro separado de correlación temporal y correlación entre rutas. Determinar cómo la geometría cambia canal por rama sin inferir independencia solo por distancia/salinidad. Preservar recepción RX1 al añadir ramas y explicar potencia total TX fija; evitar que más ramas equivalgan accidentalmente a más energía TX. Alamouti no se habilita aún para canal selectivo/variable.
-- **Preregistro/aceptación:** una rama reproduce exactamente P3 SISO; agregar RX conserva estímulo, canal, ruido y bits del receptor 1; correlación ρ=1 fixture comparte ganancia y ramas independientes permanecem conforme ao modelo. La matriz/covarianza usada es PSD cuando sea general; no se introduce correlación de ruido cuando solo el fading está correlacionado. Controles/visualização distinguem número de caminhos de número de receptores.
-- **Rollback:** retirar apenas estado/geometria/multiramificação e integração P5-01, conservando SISO.
-- **Forecast:** 300–450 linhas.
+- **Trabajo:** 2–4 RX, posiciones propias dentro del dominio, distancia/rutas/CIR por receptor, correlación espacial como parámetro separado de correlación temporal y entre rutas. Determinar cómo la geometría cambia el canal por rama sin inferir independencia solo por distancia/salinidad. Preservar recepción RX1 al añadir ramas y explicar la potencia total TX fija; evitar que más ramas equivalgan accidentalmente a más energía TX. Alamouti no se habilita aún para canal selectivo/variable.
+- **Preregistro/aceptación:** una rama reproduce exactamente P3 SISO; agregar RX conserva estímulo, canal, ruido y bits del receptor 1; con correlación ρ=1, el caso comparte la ganancia y las ramas independientes cumplen el modelo. La matriz/covarianza usada es PSD cuando sea general; no se introduce correlación de ruido cuando solo el desvanecimiento está correlacionado. Los controles y la visualización distinguen el número de trayectorias del número de receptores.
+- **Rollback:** retirar solo el estado, la geometría y la recepción multirrama de P5-01; conservar SISO.
+- **Forecast:** 300–450 líneas.
 
 ### P5-02 — Combinación y ecualización multicanal compatible
 
 - **Estado:** pendiente; depende de P5-01.
-- **Ruta/evidencia:** escritor delegado; algoritmos SC/EGC/MRC planos e combinação por frequência/regularizada exigem hipóteses distintas e cobertura numérica conjunta.
+- **Ruta/evidencia:** escritor delegado; SC/EGC/MRC en canal plano y combinación/ecualización en frecuencia requieren hipótesis distintas y cobertura numérica conjunta.
 - **Trabajo:** SC, EGC y MRC solo cuando el canal efectivo es plano/compensado, y CSI y ruido satisfacen sus hipótesis. Para canal selectivo, usar combinación/ecualización por frecuencia o un método multicanal con regularización/covarianza declarada; no aplicar MRC escalar directamente a los taps. Alamouti convencional sigue deshabilitado para un canal selectivo sin algoritmo/condiciones demostrados. Separar ganancia de combinación y diversidad; mantener igual presupuesto de energía TX, pilotos/overhead, guardas y estimación.
-- **Preregistro/aceitação:** para un RX, cada método compatible devuelve la misma salida compensada; dos ramas sin ruido recuperan la entrada aunque una esté anulada; el resultado concuerda con ecuaciones/fixtures y falla explícitamente con denominador/covarianza inválidos. El canal selectivo se prueba con respuestas/taps conocidos y sin usar el payload como oráculo. No afirmar ganancia BER ni umbral de diversidad hasta fijar pruebas estadísticas previas.
-- **Rollback:** retirar apenas combinadores/equalizadores e interface/tests/docs, mantendo SIMO básico.
-- **Forecast:** 350–500 linhas.
+- **Preregistro/aceptación:** para un RX, cada método compatible devuelve la misma salida compensada; dos ramas sin ruido recuperan la entrada aunque una esté anulada; el resultado concuerda con ecuaciones/fixtures y falla explícitamente con denominador/covarianza inválidos. El canal selectivo se prueba con respuestas/taps conocidos y sin usar el payload como oráculo. No afirmar ganancia BER ni umbral de diversidad hasta fijar pruebas estadísticas previas.
+- **Rollback:** retirar solo los combinadores/ecualizadores y su interfaz/tests/docs; conservar SIMO básico.
+- **Forecast:** 350–500 líneas.
 
 ### P5-03 — Barridos, comparación de coste y exportaciones
 
@@ -122,20 +133,20 @@ P1 deja configuración acústica, geometría, Coppens, absorción y gráficas ca
 
 - **Estado:** pendiente.
 - **Ruta/evidencia:** escritor delegado; parser, esquema/validación, trazabilidad UI y pruebas de fixtures deben permanecer offline y junto al contrato documental.
-- **Trabajo:** importar JSON/CSV de rutas y, si el formato/fixture se autoriza, matrices complejas TVIR medidas. Registrar fuente, versión, licencia/procedencia disponible, frecuencia/banda, Fs, unidades, fase/convención, posición/condición de medición, tiempos, calibración y método; validar forma/dimensiones/tipos/finiteza/duplicados/domínio e informar errores sin importación parcial silenciosa. Soportar importación de perfiles BELLHOP/KRAKEN solo mediante formatos definidos y fixtures permitidos, preservando unidades/fase/frecuencia. Marcar si datos ya contêm spreading, absorção, reflexão ou ganho; não multiplicar perdas/Γ/propagação de novo. Não instalar dependências externas.
-- **Preregistro/aceptación:** fixtures analíticos de id/eco conocido roundtrip/importam com resultados equivalentes; unidades ou banda ausentes/ambíguas são rejeitadas ou marcadas não calculáveis conforme contrato; dados malformados não alteram sessão aplicada; origem/modelo permanece exportável; prevenção de perda dupla comprovada por um fixture com fator conhecido. Sem afirmar que fixtures sintéticos são medição.
-- **Dependencia:** a implementação do importador e dos contratos analíticos pode avançar com fixtures sintéticos declarados; dados externos medidos, licenças e metadados são necessários para alegar contraste/cálculo de calibração específicos.
-- **Rollback:** retirar somente schema/parser/import UI/tests/docs P6-01.
-- **Forecast:** 350–500 linhas.
+- **Trabajo:** importar JSON/CSV de rutas y, si el formato/caso de prueba está autorizado, matrices complejas TVIR medidas. Registrar fuente, versión, licencia/procedencia disponible, frecuencia/banda, Fs, unidades, fase/convención, posición/condición de medición, tiempos, calibración y método; validar forma/dimensiones/tipos/valores finitos/duplicados/dominio e informar errores sin importación parcial silenciosa. Soportar importación de perfiles BELLHOP/KRAKEN solo mediante formatos definidos y casos permitidos, preservando unidades/fase/frecuencia. Marcar si los datos ya incluyen expansión, absorción, reflexión o ganancia; no multiplicar de nuevo pérdidas/Γ/propagación. No instalar dependencias externas.
+- **Preregistro/aceptación:** casos analíticos de identidad/eco conocido se importan o exportan con resultados equivalentes; unidades o banda ausentes/ambiguas se rechazan o marcan no calculables conforme al contrato; datos malformados no alteran la sesión aplicada; el origen/modelo permanece exportable; se comprueba evitar pérdida doble con un factor conocido. No afirmar que los casos sintéticos son mediciones.
+- **Dependencia:** el importador y los contratos analíticos pueden avanzar con casos sintéticos declarados; para afirmar contraste/calibración específica se necesitan datos medidos autorizados, licencias y metadatos.
+- **Rollback:** retirar solo esquema/parser/UI de importación/tests/docs de P6-01.
+- **Forecast:** 350–500 líneas.
 
 ### P6-02 — Matriz global, contraste y límites de calibración
 
 - **Estado:** pendiente; depende de P6-01 para importaciones y de APIs anteriores para contraste.
 - **Ruta/evidencia:** escritor delegado; cierre requiere consolidar pruebas cruzadas/documentación por fase, no alterar modelos para concordar retrospectivamente.
 - **Trabajo:** mantener matriz requisito→fase→API/UI→prueba→evidencia/estado; comparar ecuaciones/casos analíticos vs fuentes NPL, reflexión/retardo vs casos analíticos, reproducibilidad estadística, OOK vs Beer–Lambert y resultados importados vs configuración/convenciones. Si datasets autorizados y suficientemente documentados se incorporan, reportar banda/tasa/convolución/condición y limitaciones por caso (Watermark solo dentro de bandas y condiciones fuente; no transferir validación marina a río). Contrastar otras herramientas es comparación sintética, no validación experimental. Dejar pendientes calibración de campo/ber contra literatura cuando los datos sean ausentes/no equivalentes; no ajustar modelos para forzar acuerdo. Incluir trazabilidad de toda técnica aún conceptual/no implementada y límites de ejecución/rendimiento/browser.
-- **Aceptación/prueba:** mapa completo P2–P6 y estado de cada criterio; pruebas analíticas/cross-phase ejecutables y resultados exactos; cada claim externo traza a dataset/version/banda/unidades/configuración efectiva. Ausencia de datos produce estado explícito “no validado/no calibrado”, no dato fabricado ni PASS. Reejecutar matriz de pruebas disponible completa sin cambiar asserções da base.
+- **Aceptación/prueba:** mapa completo P2–P6 y estado de cada criterio; pruebas analíticas/entre fases ejecutables y resultados exactos; cada afirmación externa traza a conjunto de datos/versión/banda/unidades/configuración efectiva. Ausencia de datos produce estado explícito “no validado/no calibrado”, no dato fabricado ni PASS. Reejecutar matriz de pruebas disponible completa sin cambiar aserciones de la base.
 - **Dependencia/alcance:** no hay datos de campo suministrados en esta preparación. Calibración empírica solo queda cerrada si datasets/metadatos autorizados llegan después; de lo contrario se cierra honestamente como pendiente y no se afirma.
-- **Rollback:** retirar solo matriz/reporte P6-02 y actualizaciones documentales/test agregados de este cierre; no borrar artefactos de importación o fuentes.
+- **Rollback:** retirar solo la matriz/reporte P6-02 y sus actualizaciones documentales/tests; no borrar artefactos de importación o fuentes.
 - **Forecast:** 250–400 líneas.
 
 ## Comprobaciones por unidad

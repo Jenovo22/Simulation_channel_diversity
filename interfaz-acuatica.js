@@ -1,10 +1,11 @@
-// Orquestación del estado/configuración acústica P1; no ejecuta un canal.
+// Orquestación de configuración acústica P1 y geometría/reflexión P2-01.
 const InterfazAcuatica = (() => {
   'use strict';
   const CAMPOS_CONVENCIONALES=['modo','formato','fuente','bits','longitud','semilla','canal','snr','eje','tecnica','ramas','rho','kdb','kzero','coherencia','csi','pilotos','taps','fir','retardo','sps','beta','span'];
   const IDS_ACUSTICOS={T:'acusticaT',S:'acusticaS',pH:'acusticaPH',fondo:'acusticaFondo',H:'acusticaH',R:'acusticaR',zTX:'acusticaZtx',zRX:'acusticaZrx',f_kHz:'acusticaFrecuencia'};
   let gesto=null,escalaRPresentacion=null;
   let estado=null,aplicacion=null;
+  let configuracionRutas=CanalAcustico.configuracionInicial(),configuracionRutasAplicada=null,resultadoRutas=null,snapshotRutas=null;
   const $=id=>document.getElementById(id);
   function capturarConvencional(){
     const snapshot={};
@@ -29,9 +30,93 @@ const InterfazAcuatica = (() => {
     $('perfilAcustico').value=c.presetId;
     for(const [campo,id] of Object.entries(IDS_ACUSTICOS))$(id).value=String(c.valores[campo]);
     $('procedenciaAcustica').textContent=`${c.procedencia}${c.modificado?' · Modificado; el restablecimiento es explícito.':''}`;
-    renderEstadoAplicada();renderGeometria();actualizarEstadoGraficas();
+    renderEstadoAplicada();renderGeometria();actualizarEstadoGraficas();actualizarEstadoRutas();
   }
-  function publicar(){if(aplicacion)aplicacion.medioAcuatico=estado;}
+  function publicar(){if(aplicacion){aplicacion.medioAcuatico=estado;aplicacion.canalAcustico={borrador:configuracionRutas,aplicada:configuracionRutasAplicada,resultado:resultadoRutas};}}
+  function renderConfiguracionRutas(){
+    $('rhoAguaAcustica').value=String(configuracionRutas.rhoAgua_kg_m3);
+    $('fronteraSuperiorAcustica').value=configuracionRutas.fronteraSuperior;
+    $('materialFondoRuta').value=configuracionRutas.materialFondo;
+    $('rhoFondoAcustico').value=String(configuracionRutas.rhoFondo_kg_m3);
+    $('cFondoAcustico').value=String(configuracionRutas.cFondo_mps);
+    $('numeroRebotesAcusticos').value=String(configuracionRutas.maxRebotes);
+  }
+  function leerConfiguracionRutas(){
+    return {rhoAgua_kg_m3:Number($('rhoAguaAcustica').value),fronteraSuperior:$('fronteraSuperiorAcustica').value,
+      rhoAire_kg_m3:configuracionRutas.rhoAire_kg_m3,cAire_mps:configuracionRutas.cAire_mps,
+      materialFondo:$('materialFondoRuta').value,rhoFondo_kg_m3:Number($('rhoFondoAcustico').value),
+      cFondo_mps:Number($('cFondoAcustico').value),maxRebotes:Number($('numeroRebotesAcusticos').value)};
+  }
+  function editarConfiguracionRutas(e){
+    const candidate=leerConfiguracionRutas();
+    if(['rhoFondoAcustico','cFondoAcustico'].includes(e.target.id))candidate.materialFondo='personalizado';
+    configuracionRutas=candidate;
+    if(candidate.materialFondo==='personalizado')$('materialFondoRuta').value='personalizado';
+    $('procedenciaRutaAcustica').textContent=candidate.materialFondo==='personalizado'
+      ?'Propiedades personalizadas para reflexión; se conservan como supuestos del usuario, no como mediciones.'
+      :`Valores representativos editables de ${CanalAcustico.MATERIALES_FONDO[candidate.materialFondo]?.nombre||'material'}; no son mediciones.`;
+    publicar();actualizarEstadoRutas();
+  }
+  function seleccionarMaterialRuta(){
+    const id=$('materialFondoRuta').value,material=CanalAcustico.MATERIALES_FONDO[id];
+    if(material){configuracionRutas={...configuracionRutas,materialFondo:id,rhoFondo_kg_m3:material.rho_kg_m3,cFondo_mps:material.c_mps};renderConfiguracionRutas();}
+    else configuracionRutas={...leerConfiguracionRutas(),materialFondo:'personalizado'};
+    $('procedenciaRutaAcustica').textContent=id==='personalizado'
+      ?'Propiedades personalizadas para reflexión; se conservan como supuestos del usuario, no como mediciones.'
+      :`Valores representativos editables de ${material.nombre}; no son mediciones.`;
+    publicar();actualizarEstadoRutas();
+  }
+  function estadoGeometriaAplicada(aplicada){
+    const v=aplicada.valores,z=(v.zTX+v.zRX)/2;
+    const c=FisicaAcustica.velocidadCoppens({T:v.T,S:v.S,z_m:z});
+    return {H_m:v.H,R_m:v.R,zTX_m:v.zTX,zRX_m:v.zRX,c_mps:c.c_mps};
+  }
+  function snapshotRutaActual(){
+    if(!estado.acustico.aplicada)return null;
+    return {p1:JSON.parse(JSON.stringify(estado.acustico.borrador.valores)),config:JSON.parse(JSON.stringify(configuracionRutas))};
+  }
+  function actualizarEstadoRutas(){
+    if(!resultadoRutas||!snapshotRutas){$('estadoRutasAcusticas').textContent=estado.acustico.aplicada
+      ?'Rutas P2-01 aún no calculadas; use la configuración P1 aplicada.':'Aplique una configuración P1 válida antes de calcular rutas.';return;}
+    const actual=snapshotRutaActual();
+    const stale=!actual||JSON.stringify(actual)!==JSON.stringify(snapshotRutas);
+    $('estadoRutasAcusticas').textContent=stale
+      ?'Rutas de la última configuración aplicada; el borrador P1/P2 está obsoleto hasta un cálculo válido. Se conserva el último resultado.'
+      :'Rutas calculadas desde la configuración aplicada P1+P2; no incluyen transferencia ni BER.';
+  }
+  function renderRutasCalculadas(){
+    if(!resultadoRutas||!snapshotRutas)return;
+    const p1=snapshotRutas.p1,geometry=estadoGeometriaAplicada({valores:p1});
+    const mapPoint=point=>({x:70+(point.x_m/geometry.R_m)*540,y:56+(point.z_m/geometry.H_m)*248});
+    const colors=['#087e8b','#b54708','#7f56d9','#027a48','#b42318','#175cd3','#c11574','#667085','#53389e'];
+    const lines=resultadoRutas.rutas.map((route,index)=>{
+      const positions=[{x_m:0,z_m:geometry.zTX_m},...route.puntosRebote,{x_m:geometry.R_m,z_m:geometry.zRX_m}].map(mapPoint);
+      return `<polyline points="${positions.map(p=>`${p.x.toFixed(3)},${p.y.toFixed(3)}`).join(' ')}" fill="none" stroke="${colors[index%colors.length]}" stroke-width="2"/><text x="${positions[Math.floor(positions.length/2)].x.toFixed(2)}" y="${positions[Math.floor(positions.length/2)].y.toFixed(2)-4}">${route.secuencia.length?route.secuencia.join('→'):'directa'}</text>`;
+    }).join('');
+    $('diagramaRutasAcusticas').innerHTML=`<svg viewBox="0 0 640 360" role="img" aria-label="Rutas especulares calculadas; la tabla textual contiene sus valores"><title>Rutas acústicas calculadas desde snapshot P1 aplicado</title><line x1="70" y1="56" x2="610" y2="56" stroke="#667085"/><line x1="70" y1="304" x2="610" y2="304" stroke="#667085"/><text x="12" y="60">superficie</text><text x="12" y="308">fondo</text>${lines}<circle cx="70" cy="${(56+geometry.zTX_m/geometry.H_m*248).toFixed(3)}" r="5" fill="#101828"/><circle cx="610" cy="${(56+geometry.zRX_m/geometry.H_m*248).toFixed(3)}" r="5" fill="#101828"/></svg>`;
+    const rows=resultadoRutas.rutas.map(route=>{
+      const sequence=route.secuencia.length?route.secuencia.join(' → '):'Directa';
+      const angle=route.anguloIncidencia_rad===null?'—':`${(route.anguloIncidencia_rad*180/Math.PI).toFixed(4)}°`;
+      const gamma=`${route.gamma.re.toPrecision(8)} ${route.gamma.im<0?'−':'+'} j${Math.abs(route.gamma.im).toPrecision(8)}`;const gammaPower=(route.moduloGamma*route.moduloGamma).toPrecision(8);const gammaPhase=Math.atan2(route.gamma.im,route.gamma.re).toPrecision(8);
+      const points=route.puntosRebote.map(p=>`${p.frontera}: x=${p.x_m.toPrecision(6)} m, z=${p.z_m} m`).join('; ')||'Sin reflexión';
+      const interfaces=route.reflexiones.map(r=>`${r.frontera} (${r.modelo}): Γ=${r.gamma.re.toPrecision(6)} ${r.gamma.im<0?'−':'+'} j${Math.abs(r.gamma.im).toPrecision(6)}, |Γ|²=${(r.modulo*r.modulo).toPrecision(6)}, fase=${r.fase_rad.toPrecision(6)} rad`).join('; ')||'Sin interfaz reflectora';
+      return `<tr><th scope="row">${sequence}</th><td>${route.distancia_m.toPrecision(8)} m</td><td>${angle}</td><td>${route.retrasoAbsoluto_s.toPrecision(8)} s</td><td>${route.retrasoRelativo_s.toPrecision(8)} s</td><td>${gamma}</td><td>${gammaPower}; fase ${gammaPhase} rad</td><td>${points}; ${interfaces}</td></tr>`;
+    }).join('');
+    const c=geometry.c_mps;
+    $('datosRutasAcusticas').innerHTML=`<p>Convención: ${resultadoRutas.convencion}. c=${c.toPrecision(8)} m/s (snapshot P1 aplicado); τ=d/c. Γ es coeficiente complejo de presión; |Γ|² es razón de intensidad ideal por interfaz. Valores de material: supuesto editable, no calibración. No se aplican spreading, α, fase de portadora, ruido ni detector.</p><table><caption>Rutas de imagen acústicas calculadas</caption><thead><tr><th scope="col">Camino y fronteras</th><th scope="col">Longitud</th><th scope="col">Ángulo desde normal</th><th scope="col">Retardo absoluto</th><th scope="col">Retardo relativo a primera llegada</th><th scope="col">Γ total</th><th scope="col">|Γ total|² y fase</th><th scope="col">Puntos y Γ por interfaz</th></tr></thead><tbody>${rows}</tbody></table>`;
+    actualizarEstadoRutas();
+  }
+  function calcularRutasDesdeUI(){
+    const aplicada=estado.acustico.aplicada;
+    if(!aplicada){$('estadoRutasAcusticas').textContent='No se calcularon rutas: aplique primero una configuración P1 válida.';return false;}
+    const candidate=leerConfiguracionRutas();
+    const geometric=estadoGeometriaAplicada(aplicada);
+    const calculated=CanalAcustico.calcularRutas(geometric,candidate);
+    if(!calculated.ok){$('estadoRutasAcusticas').textContent=`No se calcularon rutas; se conserva el resultado previo. Revise: ${calculated.errores.join(', ')}.`;return false;}
+    configuracionRutas=candidate;configuracionRutasAplicada=JSON.parse(JSON.stringify(candidate));resultadoRutas=calculated;
+    snapshotRutas={p1:JSON.parse(JSON.stringify(aplicada.valores)),config:JSON.parse(JSON.stringify(candidate))};
+    publicar();renderRutasCalculadas();return true;
+  }
   function actualizarDraftDesdeUI(){
     const actual=estado.acustico.borrador.valores,leido=leerAcuatico(),cambios={};
     for(const campo of Object.keys(IDS_ACUSTICOS))if(!Object.is(actual[campo],leido[campo]))cambios[campo]=leido[campo];
@@ -53,7 +138,7 @@ const InterfazAcuatica = (() => {
     $('panelAcustico').hidden=!acustico;
     renderAcuatico();
     $('medioAviso').textContent=acustico
-      ?'Medio acústico seleccionado. Solo configuración P1; no se ejecuta canal, recepción, BER ni investigación acústica.'
+      ?'Medio acústico seleccionado. Se conserva P1 y se habilitan rutas geométricas/reflexión deterministas P2-01; no se ejecuta waveform, recepción ni BER.'
       :'Canal convencional seleccionado. La configuración editada se conserva; vuelva a Aplicar para crear una realización nueva.';
     aplicacion?.medioCambiado(elegido);
   }
@@ -70,7 +155,7 @@ const InterfazAcuatica = (() => {
     publicar();
     $('perfilAcustico').value='personalizado';
     const c=estado.acustico.borrador;$('procedenciaAcustica').textContent=`${c.procedencia} · Modificado; el restablecimiento es explícito.`;
-    renderEstadoAplicada();renderGeometria();actualizarEstadoGraficas();
+    renderEstadoAplicada();renderGeometria();actualizarEstadoGraficas();actualizarEstadoRutas();
     $('avisoAcustico').textContent='Borrador editado; todavía no aplicado.';
   }
   function transformar(sensor,punto) {
@@ -211,18 +296,18 @@ const InterfazAcuatica = (() => {
     const a=FisicaAcustica.absorcionAcuatica({T:v.T,S:v.S,pH:v.pH,z_m:z,f_kHz:v.f_kHz});
     $('velocidadSonidoResultado').textContent=`${c.modelo} · T=${v.T} °C, S=${v.S} ppt, z=(zTX+zRX)/2=${z} m → ${c.c_mps.toFixed(5)} m/s. H=${v.H} m es el límite geométrico, no la profundidad del modelo.`;
     $('absorcionResultado').textContent=`${a.modelo} · f=${v.f_kHz} kHz, T=${v.T} °C, S=${v.S} ppt, z=${z} m → αB=${a.alpha_b_db_km.toFixed(5)}, αMg=${a.alpha_mg_db_km.toFixed(5)}, αW=${a.alpha_w_db_km.toFixed(5)}, αtotal=${a.alpha_total_db_km.toFixed(5)} dB/km (${a.unidad}).`;
-    $('avisosModeloAcustico').textContent=a.advertencia||'Componentes αB, αMg y αW; modelo marino escalar. El resultado no implementa trayecto, propagación, canal ni BER.';
+    $('avisosModeloAcustico').textContent=a.advertencia||'Componentes αB, αMg y αW; modelo marino escalar. Este resultado no calcula transferencia acústica ni un canal de waveform/BER; P2-01 informa geometría/reflexión y retardos por separado.';
     renderGraficas(aplicada);
   }
   function aplicar(){
     actualizarDraftDesdeUI();
     const valores=estado.acustico.borrador.valores;
     if(MedioAcuatico.validarGeometria(valores).length===0&&!GeometriaAcuatica.esRepresentable(valores)){
-      renderEstadoAplicada();renderGeometria();$('avisoAcustico').textContent='Configuración no aplicada: la geometría excede la representación numérica del diagrama.';return false;
+      renderEstadoAplicada();renderGeometria();actualizarEstadoRutas();$('avisoAcustico').textContent='Configuración no aplicada: la geometría excede la representación numérica del diagrama.';return false;
     }
     const resultado=MedioAcuatico.aplicarAcuatico(estado);
-    if(!resultado.ok){estado=resultado.estado;publicar();renderEstadoAplicada();$('avisoAcustico').textContent=`Configuración no aplicada. Revise: ${resultado.errores.join(', ')}.`;return false;}
-    estado=resultado.estado;publicar();renderEstadoAplicada();renderGeometria();renderResultadosFisicos(estado.acustico.aplicada);$('avisoAcustico').textContent='Configuración acústica P1 aplicada y modelos escalares calculados. No se ejecutó canal, recepción ni BER.';return true;
+    if(!resultado.ok){estado=resultado.estado;publicar();renderEstadoAplicada();actualizarEstadoRutas();$('avisoAcustico').textContent=`Configuración no aplicada. Revise: ${resultado.errores.join(', ')}.`;return false;}
+    estado=resultado.estado;publicar();renderEstadoAplicada();renderGeometria();renderResultadosFisicos(estado.acustico.aplicada);actualizarEstadoRutas();$('avisoAcustico').textContent='Configuración acústica P1 aplicada y modelos escalares calculados. No se ejecutó canal, recepción ni BER.';return true;
   }
   function restablecer(){estado=MedioAcuatico.restablecerPreset(estado);escalaRPresentacion=GeometriaAcuatica.escalaHorizontal(estado.acustico.borrador.valores.R);publicar();renderAcuatico();
     $('avisoAcustico').textContent='Borrador restablecido al perfil base. Aplique para confirmar; no se ejecuta canal.';}
@@ -232,7 +317,7 @@ const InterfazAcuatica = (() => {
     estado=MedioAcuatico.registrarConvencionalAplicada(estado,estado.convencional.borrador);publicar();
   }
   function iniciar(app){
-    aplicacion=app;estado=MedioAcuatico.crearEstado(capturarConvencional());publicar();$('ejeVelocidadAcustica').value='T';renderAcuatico();
+    aplicacion=app;estado=MedioAcuatico.crearEstado(capturarConvencional());publicar();$('ejeVelocidadAcustica').value='T';renderConfiguracionRutas();renderAcuatico();
     $('medio').value='convencional';$('medio').addEventListener('change',cambiarMedio);
     $('perfilAcustico').addEventListener('change',seleccionarPreset);
     for(const id of Object.values(IDS_ACUSTICOS))$(id).addEventListener('input',e=>editar(e));
@@ -242,8 +327,15 @@ const InterfazAcuatica = (() => {
     $('ejeVelocidadAcustica').addEventListener('change',()=>{if(estado.acustico.aplicada){renderGraficas(estado.acustico.aplicada);actualizarEstadoGraficas();}});
     $('aplicarAcustico').addEventListener('click',aplicar);
     $('restablecerAcustico').addEventListener('click',restablecer);
+    $('calcularRutasAcusticas').addEventListener('click',calcularRutasDesdeUI);
+    $('fronteraSuperiorAcustica').addEventListener('change',editarConfiguracionRutas);
+    $('numeroRebotesAcusticos').addEventListener('input',editarConfiguracionRutas);
+    $('rhoAguaAcustica').addEventListener('input',editarConfiguracionRutas);
+    $('rhoFondoAcustico').addEventListener('input',editarConfiguracionRutas);
+    $('cFondoAcustico').addEventListener('input',editarConfiguracionRutas);
+    $('materialFondoRuta').addEventListener('change',seleccionarMaterialRuta);
     $('form').addEventListener('input',()=>{estado=MedioAcuatico.actualizarConvencional(estado,capturarConvencional());publicar();});
     return estado;
   }
-  return {iniciar,registrarConvencionalAplicada,get estado(){return estado;},cambiarMedio,aplicar,restablecer};
+  return {iniciar,registrarConvencionalAplicada,get estado(){return estado;},cambiarMedio,aplicar,restablecer,calcularRutasDesdeUI};
 })();

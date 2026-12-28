@@ -5,7 +5,7 @@
 <title>HERMES 62861 · Laboratorio de comunicaciones</title>
 <link rel="stylesheet" href="estilo.css">
 <script defer src="motor.js"></script><script defer src="motor-numerico.js"></script>
-<script defer src="docente.js"></script><script defer src="grafico.js"></script><script defer src="geometria-acuatica.js"></script><script defer src="medio-acuatico.js"></script><script defer src="fisica-acustica.js"></script><script defer src="graficas-acusticas.js"></script><script defer src="interfaz-acuatica.js"></script><script defer src="interfaz.js"></script>
+<script defer src="docente.js"></script><script defer src="grafico.js"></script><script defer src="geometria-acuatica.js"></script><script defer src="medio-acuatico.js"></script><script defer src="fisica-acustica.js"></script><script defer src="graficas-acusticas.js"></script><script defer src="canal-acustico.js"></script><script defer src="interfaz-acuatica.js"></script><script defer src="interfaz.js"></script>
 </head>
 <body>
 <a class="saltar" href="#contenido">Saltar al laboratorio</a>
@@ -83,14 +83,29 @@
 <p id="avisoGeometriaAcustica" class="ayuda" role="status" aria-live="polite"></p>
 <p id="estadoAplicadaAcustica" class="ayuda" role="status" aria-live="polite"></p>
 <div id="resultadosFisicosAcusticos" aria-live="polite"><p id="velocidadSonidoResultado">Aplique una configuración válida para calcular c con Coppens.</p><p id="absorcionResultado">Aplique una configuración válida para calcular α.</p><p id="avisosModeloAcustico" class="ayuda"></p></div>
+<section id="panelRutasAcusticas" aria-labelledby="tituloRutasAcusticas">
+<h3 id="tituloRutasAcusticas">Rutas acústicas deterministas · P2-01</h3>
+<p>Se calculan geometría especular, retardos y coeficientes complejos de presión desde una configuración P1 aplicada. Las densidades y velocidades de materiales son supuestos representativos editables; no son datos del lugar ni calibración. Esta etapa no aplica spreading/absorción por ruta, no crea waveform y no calcula BER.</p>
+<label>Densidad del agua para reflexión [kg/m³] <input id="rhoAguaAcustica" type="number" min="0" step="any" value="1000"></label>
+<label>Modelo de superficie <select id="fronteraSuperiorAcustica"><option value="presion-liberada">Presión liberada ideal (Γ = −1)</option><option value="agua-aire">Interfaz agua–aire (propiedades de referencia)</option></select></label>
+<label>Material fluido equivalente del fondo <select id="materialFondoRuta"><option value="arcilla">Arcilla (supuesto representativo)</option><option value="limo">Limo (supuesto representativo)</option><option value="arena">Arena (supuesto representativo)</option><option value="grava">Grava (supuesto representativo)</option><option value="caliza">Roca caliza (supuesto representativo)</option><option value="basalto">Basalto (supuesto representativo)</option><option value="personalizado">Personalizado</option></select></label>
+<label>Densidad del fondo [kg/m³] <input id="rhoFondoAcustico" type="number" min="0" step="any"></label>
+<label>Velocidad longitudinal del fondo [m/s] <input id="cFondoAcustico" type="number" min="0" step="any"></label>
+<label>Máximo de reflexiones por camino <input id="numeroRebotesAcusticos" type="number" min="1" max="4" step="1"></label>
+<p id="procedenciaRutaAcustica" class="ayuda">Los valores son supuestos iniciales editables, independientes del campo descriptivo P1.</p>
+<div class="acciones"><button type="button" id="calcularRutasAcusticas">Calcular rutas P2-01</button></div>
+<p id="estadoRutasAcusticas" class="ayuda" role="status" aria-live="polite">Aplique una configuración P1 válida para calcular rutas.</p>
+<div id="diagramaRutasAcusticas" class="grafica-svg" aria-label="Diagrama calculado de rutas acústicas"></div>
+<div id="datosRutasAcusticas"><p>Los datos accesibles de rutas aparecerán después de un cálculo válido.</p></div>
+</section>
 <div class="graficas-acusticas">
 <label>Variable del eje x para c <select id="ejeVelocidadAcustica"><option value="T">Temperatura T [°C]</option><option value="S">Salinidad S [ppt]</option><option value="z">Profundidad representativa z [m]</option></select></label>
 <p id="estadoGraficasAcusticas" role="status" aria-live="polite">Aplique una configuración válida para calcular las gráficas.</p>
 <figure><figcaption>Velocidad del sonido · Coppens</figcaption><div id="graficaVelocidadAcustica" class="grafica-svg" aria-label="Gráfica calculada de velocidad del sonido"></div><details><summary>Datos accesibles de c</summary><div id="datosGraficaVelocidad">Aplique una configuración válida para ver los datos.</div></details></figure>
 <figure><figcaption>Absorción escalar · Ainslie–McColm o αW aproximada</figcaption><div id="graficaAbsorcionAcustica" class="grafica-svg" aria-label="Gráfica calculada de absorción"></div><details><summary>Datos accesibles de α</summary><div id="datosGraficaAbsorcion">Aplique una configuración válida para ver los datos.</div></details></figure>
 </div>
-<p id="limitesAcusticos" class="ayuda">P1: T 0–35 °C; S 0–45 ppt; 0 &lt; zTX,zRX &lt; H; 0.1–1000 kHz. Para S ≥ 5 ppt, pH 7.7–8.3. Ningún campo genera un canal ni BER.</p>
-<details><summary>Parámetros reservados para etapas futuras</summary><p>Densidad, propiedades del fondo, oleaje, movimiento/corriente, trayectorias, retardo, ruido, fading, Doppler y diversidad son configuración futura; no intervienen en cálculos P1.</p></details>
+<p id="limitesAcusticos" class="ayuda">P1 conserva los modelos escalares; P2-01 calcula solo geometría de rutas, reflexión de presión y retardos absolutos/relativos. No calcula transferencia, waveform ni BER.</p>
+<details><summary>Parámetros reservados para etapas futuras</summary><p>Los parámetros de densidad y fondo no intervienen en cálculos P1; P2-01 usa densidad de reflexión y propiedades representativas del fondo como parámetros explícitos. Oleaje, movimiento/corriente, ruido, fading, Doppler y diversidad siguen siendo fases futuras.</p></details>
 <div class="acciones"><button type="button" id="aplicarAcustico">Aplicar configuración</button><button type="button" id="restablecerAcustico">Restablecer perfil base</button></div>
 <p id="avisoAcustico" role="status" aria-live="polite"></p>
 </section>
