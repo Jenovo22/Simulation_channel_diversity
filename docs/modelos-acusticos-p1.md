@@ -48,3 +48,16 @@ La NPL compara rangos con François–Garrison evaluados alrededor de condicione
 | Mismo caso marino: αW | 0.09342 dB/km | ±0.001 dB/km | Componente viscosa |
 
 Además de los casos anteriores, verificar rechazos de tipos no numéricos, NaN/Infinity, valores fuera de dominio, kHz frente a Hz (20 kHz válido; 20000 como kHz inválido), frontera exacta `S=5`, rama dulce y metadatos; la suma marina debe ser la suma explícita de sus componentes. Las tolerancias no se cambiarán según resultados observados; cualquier cambio requiere fuente y justificación previa.
+
+## Contrato preregistrado de curvas P1-05
+
+Las gráficas derivan exclusivamente de snapshots aplicados y llaman las funciones escalares descritas arriba; no duplican ecuaciones ni representan propagación.
+
+| Curva | Muestreo inclusivo | Variables fijas | Marcador |
+|---|---|---|---|
+| c(T) | 36 puntos, 0–35 °C | S y z representativa del snapshot | c(T aplicada) si T cae en el eje |
+| c(S) | 46 puntos, 0–45 ppt | T y z representativa | c(S aplicada) si S cae en el eje |
+| c(z) | 41 puntos, 0–4000 m | T y S | c(z representativa aplicada) |
+| α(f) | 46 puntos, 0.1–1000 kHz | T, S, pH y z representativa | componentes calculados a f aplicada |
+
+La razón entre extremos se distribuye uniformemente por índice. Cada punto debe coincidir con su API pura dentro de `16·Number.EPSILON·max(1,|y|)`, margen de redondeo IEEE-754 para la comparación interna, nunca tolerancia de exactitud física. Un parámetro fijo que no satisface el dominio del modelo invalida esa serie; no hay extrapolación ni unión de huecos. En S<5 ppt, αB=αMg=0 y solo se dibuja la aproximación αW que ya identifica el modelo; la rama se nombra en los datos. Cambiar el eje recalcula desde el mismo snapshot aplicado sin editarlo. Un borrador distinto marca como obsoletas las curvas anteriores; Apply inválido no reemplaza datos o marcador. Las series/tabla textual conservan unidades, parámetros, modelo y valores del marcador además del trazo SVG. Esto es trazabilidad de ecuaciones/regresión, no una afirmación de precisión, comparación empírica o validación en agua natural.

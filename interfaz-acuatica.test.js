@@ -23,7 +23,7 @@ function cargar() {
   for (const [id, value] of Object.entries({formato:'QPSK',fuente:'manual',canal:'ideal',tecnica:'SISO',eje:'Es/N0',csi:'perfecta',modo:'didactico',comparacion:'recursos',medio:'convencional'})) if (els[id]) els[id].value = value;
   const document = { getElementById:id=>els[id], createElement:()=>new Elemento(), addEventListener(){} };
   const context = vm.createContext({ document, console, setTimeout, clearTimeout, setInterval, clearInterval, Blob, URL, Option:function(t,v){this.text=t;this.value=v;}, window:{matchMedia:()=>({matches:true})} });
-  for (const name of ['motor.js','motor-numerico.js','docente.js','grafico.js','geometria-acuatica.js','medio-acuatico.js','fisica-acustica.js','interfaz-acuatica.js','interfaz.js']) vm.runInContext(fs.readFileSync(name,'utf8'),context,{filename:name});
+  for (const name of ['motor.js','motor-numerico.js','docente.js','grafico.js','geometria-acuatica.js','medio-acuatico.js','fisica-acustica.js','graficas-acusticas.js','interfaz-acuatica.js','interfaz.js']) vm.runInContext(fs.readFileSync(name,'utf8'),context,{filename:name});
   return {els,app:vm.runInContext('Aplicacion',context),context,html};
 }
 
@@ -274,4 +274,57 @@ test('una geometría válida se puede editar aunque T sea inválida; Apply sigue
   els.acusticaT.value='20'; els.acusticaT.dispatch('input');
   assert.equal(els.aplicarAcustico.click(),true);
   assert.equal(app.medioAcuatico.acustico.aplicada.valores.R,beforeR+1);
+});
+
+test('gráfica acústica c cambia de eje sobre el snapshot aplicado y expone serie accesible', () => {
+  const { els, app } = cargar();
+  els.medio.value='acustico'; els.medio.dispatch('change');
+  els.perfilAcustico.value='mar-costero'; els.perfilAcustico.dispatch('change');
+  els.aplicarAcustico.click();
+  assert.match(els.graficaVelocidadAcustica.innerHTML, /<svg/);
+  assert.match(els.datosGraficaVelocidad.innerHTML, /Coppens.*°C.*m\/s/);
+  assert.match(els.graficaVelocidadAcustica.innerHTML, /circle/);
+  const applied = JSON.stringify(app.medioAcuatico.acustico.aplicada.valores);
+  els.ejeVelocidadAcustica.value='S'; els.ejeVelocidadAcustica.dispatch('change');
+  assert.match(els.datosGraficaVelocidad.innerHTML, /ppt/);
+  assert.match(els.datosGraficaVelocidad.innerHTML, /T=20 °C/);
+  assert.equal(JSON.stringify(app.medioAcuatico.acustico.aplicada.valores), applied);
+  assert.match(els.graficaAbsorcionAcustica.innerHTML, /αB.*αMg.*αW.*αtotal/s);
+  assert.match(els.datosGraficaAbsorcion.innerHTML, /kHz.*dB\/km/);
+});
+
+test('borrador marca curvas como obsoletas; apply inválido conserva las series y apply válido las actualiza', () => {
+  const { els, app } = cargar();
+  els.medio.value='acustico'; els.medio.dispatch('change');
+  els.aplicarAcustico.click();
+  const plotted = els.graficaVelocidadAcustica.innerHTML;
+  const data = els.datosGraficaVelocidad.innerHTML;
+  els.acusticaT.value='36'; els.acusticaT.dispatch('input');
+  assert.equal(els.graficaVelocidadAcustica.innerHTML, plotted);
+  assert.match(els.estadoGraficasAcusticas.textContent, /obsolet|no aplicado/i);
+  assert.equal(els.aplicarAcustico.click(), false);
+  assert.equal(els.graficaVelocidadAcustica.innerHTML, plotted);
+  assert.equal(els.datosGraficaVelocidad.innerHTML, data);
+  assert.equal(app.medioAcuatico.acustico.aplicada.valores.T, 20);
+  els.acusticaT.value='25'; els.acusticaT.dispatch('input');
+  assert.equal(els.aplicarAcustico.click(), true);
+  assert.notEqual(els.graficaVelocidadAcustica.innerHTML, plotted);
+  assert.match(els.estadoGraficasAcusticas.textContent, /actualizad.*aplicad|configuración aplicada/i);
+});
+
+test('curva dulce anuncia αB y αMg nulos y nunca ejecuta el motor convencional', () => {
+  const { els, context }=cargar();
+  vm.runInContext('let acousticCalls=0; const run=Numerico.simular; Numerico.simular=(...a)=>{acousticCalls++;return run(...a);};',context);
+  els.medio.value='acustico'; els.medio.dispatch('change');
+  els.aplicarAcustico.click();
+  assert.match(els.datosGraficaAbsorcion.innerHTML, /αB=0.*αMg=0/);
+  assert.match(els.datosGraficaAbsorcion.innerHTML, /aproximación viscosa/);
+  assert.equal(vm.runInContext('acousticCalls',context),0);
+});
+
+test('estructura estática de los datos accesibles de gráficas conserva contenedores HTML balanceados', () => {
+  const html=fs.readFileSync('index.html','utf8');
+  assert.match(html, /id="datosGraficaVelocidad"[^>]*>[^]*?<\/div><\/details>/);
+  assert.match(html, /id="datosGraficaAbsorcion"[^>]*>[^]*?<\/div><\/details>/);
+  assert.doesNotMatch(html, /id="datosGrafica(?:Velocidad|Absorcion)"[^>]*>[^<]*<\/p>/);
 });

@@ -24,6 +24,10 @@ Cambiar un parámetro marca la cadena anterior **OBSOLETA**, borra curvas y desh
 
 JSON guarda semillas por réplica, parámetros efectivos, versión y condiciones; CSV repite metadatos JSON y serie en cada fila para conservar su procedencia. SVG exporta constelación didáctica o curvas estadísticas. En las curvas, los ceros son triángulos en la resolución 1/N, **no valores BER medidos**; el conteo y el límite unilateral independiente 95% (si corresponde) aparecen en tabla. Puntos con menos de 20 errores no se unen ni sirven para estimar ganancias. Los recursos de RX, pilotos y guardas se explican sin atribuir consumo de FPGA no medido.
 
+## Medio acuático acústico P1
+
+La configuración sintética, los modelos escalares, los límites y las curvas calculadas se explican en la [guía acústica P1](docs/guia-acustica-p1.md) y el [contrato numérico](docs/modelos-acusticos-p1.md). P1 no implementa canal, propagación, receptor, BER ni medio óptico. Las pruebas usan DOM simulado; la inspección de navegador real permanece pendiente.
+
 ## Verificación disponible
 
 Ejecute `node --test` y `node --check archivo.js`. En el entorno de A3 se observó Node v24.18.0: **33 pruebas aprobadas, 0 fallidas**, incluyendo pruebas con DOM simulado. Un resumen de otro ejecutor que agrupe por archivo no equivale al conteo de casos individuales. La ejecución directa confirma 14 casos UI, 12 numéricos y 7 legados. No hay dependencias de prueba externas.

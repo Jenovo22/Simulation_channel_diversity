@@ -29,7 +29,7 @@ const InterfazAcuatica = (() => {
     $('perfilAcustico').value=c.presetId;
     for(const [campo,id] of Object.entries(IDS_ACUSTICOS))$(id).value=String(c.valores[campo]);
     $('procedenciaAcustica').textContent=`${c.procedencia}${c.modificado?' · Modificado; el restablecimiento es explícito.':''}`;
-    renderEstadoAplicada();renderGeometria();
+    renderEstadoAplicada();renderGeometria();actualizarEstadoGraficas();
   }
   function publicar(){if(aplicacion)aplicacion.medioAcuatico=estado;}
   function actualizarDraftDesdeUI(){
@@ -70,7 +70,7 @@ const InterfazAcuatica = (() => {
     publicar();
     $('perfilAcustico').value='personalizado';
     const c=estado.acustico.borrador;$('procedenciaAcustica').textContent=`${c.procedencia} · Modificado; el restablecimiento es explícito.`;
-    renderEstadoAplicada();renderGeometria();
+    renderEstadoAplicada();renderGeometria();actualizarEstadoGraficas();
     $('avisoAcustico').textContent='Borrador editado; todavía no aplicado.';
   }
   function transformar(sensor,punto) {
@@ -157,6 +157,49 @@ const InterfazAcuatica = (() => {
       ?`Configuración aplicada: ${aplicada.procedencia}. El borrador puede contener cambios todavía no aplicados.`
       :'No hay configuración acústica aplicada; los valores visibles son solo un borrador.';
   }
+  function renderSvgSerie(series, ejeX, seriesNames, unidadX, unidadY, marker) {
+    const width=640,height=260,left=54,right=18,top=16,bottom=42;
+    const values=series.flatMap(item=>item.points.map(p=>p.y));
+    if(marker)values.push(marker.y);
+    const low=Math.min(...values),high=Math.max(...values),span=high-low||1;
+    const xAt=x=>left+(x-ejeX[0])/(ejeX[1]-ejeX[0])*(width-left-right);
+    const yAt=y=>top+(high-y)/span*(height-top-bottom);
+    const lines=series.map(item=>`<polyline class="serie-${item.key}" points="${item.points.map(p=>`${xAt(p.x).toFixed(2)},${yAt(p.y).toFixed(2)}`).join(' ')}" fill="none" stroke="${item.color}" stroke-width="2.5"/>`).join('');
+    const dot=marker?`<circle cx="${xAt(marker.x).toFixed(2)}" cy="${yAt(marker.y).toFixed(2)}" r="5" fill="#101828" stroke="#fff" stroke-width="2"><title>Configuración aplicada</title></circle>`:'';
+    const legend=series.map((item,i)=>`<text x="${left+i*125}" y="${height-8}" fill="${item.color}">${item.label}</text>`).join('');
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${seriesNames}"><line x1="${left}" y1="${height-bottom}" x2="${width-right}" y2="${height-bottom}" stroke="#475467"/><line x1="${left}" y1="${top}" x2="${left}" y2="${height-bottom}" stroke="#475467"/>${lines}${dot}<text x="${left}" y="12">${low.toPrecision(4)}–${high.toPrecision(4)}</text><text x="${left}" y="${height-bottom+17}">${ejeX[0]}</text><text x="${width-right}" y="${height-bottom+17}" text-anchor="end">${ejeX[1]}</text><text x="${width/2}" y="${height-23}" text-anchor="middle">${unidadX}</text><text x="12" y="${height/2}" transform="rotate(-90 12 ${height/2})">${unidadY}</text>${legend}</svg>`;
+  }
+  function renderTablaSerie(series, marker, xLabel, yLabel, fixed, model) {
+    const headings=series.map(item=>`<th scope="col">${item.label} [${yLabel}]</th>`).join('');
+    const rows=series[0].points.map((point,index)=>`<tr><th scope="row">${point.x}</th>${series.map(item=>`<td>${item.points[index].y.toPrecision(8)}</td>`).join('')}</tr>`).join('');
+    const markerValues=marker?(marker.y!==undefined?`y=${marker.y.toPrecision(8)} ${yLabel}.`:`αB=${marker.alphaB.toPrecision(8)}, αMg=${marker.alphaMg.toPrecision(8)}, αW=${marker.alphaW.toPrecision(8)}, αtotal=${marker.total.toPrecision(8)} ${yLabel}.`):'';
+    const mark=marker?`Marcador de configuración aplicada: x=${marker.x} ${xLabel}; ${markerValues}`:'Marcador de configuración aplicada fuera del dominio del eje.';
+    return `<p>${model}; eje ${xLabel}; ${fixed}; ${mark}</p><table><caption>Datos calculados (${xLabel}, ${yLabel})</caption><thead><tr><th scope="col">${xLabel}</th>${headings}</tr></thead><tbody>${rows}</tbody></table>`;
+  }
+  function renderGraficas(aplicada) {
+    if(!aplicada)return;
+    const eje=$('ejeVelocidadAcustica').value;
+    const c=GraficasAcusticas.velocidad(aplicada,eje), a=GraficasAcusticas.absorcion(aplicada);
+    const serieC=[{key:'c',label:'c',color:'#087e8b',points:c.puntos}];
+    $('graficaVelocidadAcustica').innerHTML=renderSvgSerie(serieC,c.dominio,'Velocidad del sonido calculada',c.unidadX,c.unidadY,c.marcador&&{x:c.marcador.x,y:c.marcador.y});
+    const fixedC=`T=${c.parametrosFijos.T} °C, S=${c.parametrosFijos.S} ppt, z=${c.parametrosFijos.z_m} m; Coppens`;
+    $('datosGraficaVelocidad').innerHTML=renderTablaSerie(serieC,c.marcador,c.unidadX,c.unidadY,fixedC,c.modelo);
+    const defs=[['alphaB','αB','#087e8b'],['alphaMg','αMg','#b54708'],['alphaW','αW','#7f56d9'],['total','αtotal','#101828']];
+    const absSeries=defs.map(([key,label,color])=>({key,label,color,points:a.puntos.map(p=>({x:p.x,y:p[key]}))}));
+    $('graficaAbsorcionAcustica').innerHTML=renderSvgSerie(absSeries,a.dominio,'Absorción calculada: αB, αMg, αW y αtotal',a.unidadX,a.unidadY,{x:a.marcador.x,y:a.marcador.total});
+    const branchNote=a.rama==='agua-dulce-aproximacion'?'; αB=0 y αMg=0 por rama dulce; '+a.advertencia:'';
+    const fixedA=`${a.modelo}; T=${a.parametrosFijos.T} °C, S=${a.parametrosFijos.S} ppt, pH=${a.parametrosFijos.pH}, z=${a.parametrosFijos.z_m} m; rama ${a.rama||'marina'}${branchNote}`;
+    $('datosGraficaAbsorcion').innerHTML=renderTablaSerie(absSeries,a.marcador,a.unidadX,a.unidadY,fixedA,a.modelo);
+    $('estadoGraficasAcusticas').textContent='Gráficas calculadas desde la configuración aplicada; los marcadores identifican ese snapshot.';
+  }
+  function actualizarEstadoGraficas() {
+    const aplicada=estado.acustico.aplicada;
+    if(!aplicada){$('estadoGraficasAcusticas').textContent='Todavía no hay una configuración aplicada; no se grafican borradores.';return;}
+    const stale=JSON.stringify(estado.acustico.borrador.valores)!==JSON.stringify(aplicada.valores);
+    $('estadoGraficasAcusticas').textContent=stale
+      ?'Gráficas de la última configuración aplicada; el borrador está obsoleto hasta una aplicación válida.'
+      :'Gráficas actualizadas para la configuración aplicada.';
+  }
   function renderResultadosFisicos(aplicada){
     const v=aplicada.valores;
     const z=(v.zTX+v.zRX)/2;
@@ -165,6 +208,7 @@ const InterfazAcuatica = (() => {
     $('velocidadSonidoResultado').textContent=`${c.modelo} · T=${v.T} °C, S=${v.S} ppt, z=(zTX+zRX)/2=${z} m → ${c.c_mps.toFixed(5)} m/s. H=${v.H} m es el límite geométrico, no la profundidad del modelo.`;
     $('absorcionResultado').textContent=`${a.modelo} · f=${v.f_kHz} kHz, T=${v.T} °C, S=${v.S} ppt, z=${z} m → αB=${a.alpha_b_db_km.toFixed(5)}, αMg=${a.alpha_mg_db_km.toFixed(5)}, αW=${a.alpha_w_db_km.toFixed(5)}, αtotal=${a.alpha_total_db_km.toFixed(5)} dB/km (${a.unidad}).`;
     $('avisosModeloAcustico').textContent=a.advertencia||'Componentes αB, αMg y αW; modelo marino escalar. El resultado no implementa trayecto, propagación, canal ni BER.';
+    renderGraficas(aplicada);
   }
   function aplicar(){
     actualizarDraftDesdeUI();
@@ -184,13 +228,14 @@ const InterfazAcuatica = (() => {
     estado=MedioAcuatico.registrarConvencionalAplicada(estado,estado.convencional.borrador);publicar();
   }
   function iniciar(app){
-    aplicacion=app;estado=MedioAcuatico.crearEstado(capturarConvencional());publicar();renderAcuatico();
+    aplicacion=app;estado=MedioAcuatico.crearEstado(capturarConvencional());publicar();$('ejeVelocidadAcustica').value='T';renderAcuatico();
     $('medio').value='convencional';$('medio').addEventListener('change',cambiarMedio);
     $('perfilAcustico').addEventListener('change',seleccionarPreset);
     for(const id of Object.values(IDS_ACUSTICOS))$(id).addEventListener('input',e=>editar(e));
     $('txHandle').addEventListener('pointerdown',e=>iniciarArrastre('tx',e));$('rxHandle').addEventListener('pointerdown',e=>iniciarArrastre('rx',e));
     $('txHandle').addEventListener('keydown',e=>teclaGeometria('tx',e));$('rxHandle').addEventListener('keydown',e=>teclaGeometria('rx',e));
     $('geometriaAcustica').addEventListener('pointermove',moverArrastre);$('geometriaAcustica').addEventListener('pointerup',finalizarArrastre);$('geometriaAcustica').addEventListener('pointercancel',finalizarArrastre);
+    $('ejeVelocidadAcustica').addEventListener('change',()=>{if(estado.acustico.aplicada)renderGraficas(estado.acustico.aplicada);});
     $('aplicarAcustico').addEventListener('click',aplicar);
     $('restablecerAcustico').addEventListener('click',restablecer);
     $('form').addEventListener('input',()=>{estado=MedioAcuatico.actualizarConvencional(estado,capturarConvencional());publicar();});

@@ -240,3 +240,12 @@ a { color: var(--verde); text-underline-offset: .2em; }
 .geometria-acustica .sensor-geometria text { fill: #101828; font-size: 14px; font-weight: 700; }
 .geometria-acustica .sensor-geometria:focus-visible circle { stroke: #f79009; stroke-width: 5; }
 @media (prefers-reduced-motion: reduce) { .geometria-acustica * { transition: none !important; } }
+.graficas-acusticas figure { margin: 1rem 0; padding: 1rem; border: 1px solid #d0d5dd; border-radius: 0.75rem; background: rgba(255,255,255,.88); color: #101828; }
+.graficas-acusticas figcaption { font-weight: 700; margin-bottom: .5rem; }
+.grafica-svg { overflow-x: auto; }
+.grafica-svg svg { display: block; width: min(100%, 42rem); min-width: 32rem; height: auto; font: 12px system-ui, sans-serif; }
+.graficas-acusticas table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.graficas-acusticas th, .graficas-acusticas td { padding: .3rem .5rem; border-bottom: 1px solid #d0d5dd; text-align: right; }
+.graficas-acusticas th { text-align: left; }
+@media (prefers-reduced-motion: reduce) { .graficas-acusticas * { scroll-behavior: auto !important; transition: none !important; } }
+.graficas-acusticas details { overflow-x: auto; }

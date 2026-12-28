@@ -5,7 +5,7 @@
 <title>HERMES 62861 · Laboratorio de comunicaciones</title>
 <link rel="stylesheet" href="estilo.css">
 <script defer src="motor.js"></script><script defer src="motor-numerico.js"></script>
-<script defer src="docente.js"></script><script defer src="grafico.js"></script><script defer src="geometria-acuatica.js"></script><script defer src="medio-acuatico.js"></script><script defer src="fisica-acustica.js"></script><script defer src="interfaz-acuatica.js"></script><script defer src="interfaz.js"></script>
+<script defer src="docente.js"></script><script defer src="grafico.js"></script><script defer src="geometria-acuatica.js"></script><script defer src="medio-acuatico.js"></script><script defer src="fisica-acustica.js"></script><script defer src="graficas-acusticas.js"></script><script defer src="interfaz-acuatica.js"></script><script defer src="interfaz.js"></script>
 </head>
 <body>
 <a class="saltar" href="#contenido">Saltar al laboratorio</a>
@@ -83,6 +83,12 @@
 <p id="avisoGeometriaAcustica" class="ayuda" role="status" aria-live="polite"></p>
 <p id="estadoAplicadaAcustica" class="ayuda" role="status" aria-live="polite"></p>
 <div id="resultadosFisicosAcusticos" aria-live="polite"><p id="velocidadSonidoResultado">Aplique una configuración válida para calcular c con Coppens.</p><p id="absorcionResultado">Aplique una configuración válida para calcular α.</p><p id="avisosModeloAcustico" class="ayuda"></p></div>
+<div class="graficas-acusticas">
+<label>Variable del eje x para c <select id="ejeVelocidadAcustica"><option value="T">Temperatura T [°C]</option><option value="S">Salinidad S [ppt]</option><option value="z">Profundidad representativa z [m]</option></select></label>
+<p id="estadoGraficasAcusticas" role="status" aria-live="polite">Aplique una configuración válida para calcular las gráficas.</p>
+<figure><figcaption>Velocidad del sonido · Coppens</figcaption><div id="graficaVelocidadAcustica" class="grafica-svg" aria-label="Gráfica calculada de velocidad del sonido"></div><details><summary>Datos accesibles de c</summary><div id="datosGraficaVelocidad">Aplique una configuración válida para ver los datos.</div></details></figure>
+<figure><figcaption>Absorción escalar · Ainslie–McColm o αW aproximada</figcaption><div id="graficaAbsorcionAcustica" class="grafica-svg" aria-label="Gráfica calculada de absorción"></div><details><summary>Datos accesibles de α</summary><div id="datosGraficaAbsorcion">Aplique una configuración válida para ver los datos.</div></details></figure>
+</div>
 <p id="limitesAcusticos" class="ayuda">P1: T 0–35 °C; S 0–45 ppt; 0 &lt; zTX,zRX &lt; H; 0.1–1000 kHz. Para S ≥ 5 ppt, pH 7.7–8.3. Ningún campo genera un canal ni BER.</p>
 <details><summary>Parámetros reservados para etapas futuras</summary><p>Densidad, propiedades del fondo, oleaje, movimiento/corriente, trayectorias, retardo, ruido, fading, Doppler y diversidad son configuración futura; no intervienen en cálculos P1.</p></details>
 <div class="acciones"><button type="button" id="aplicarAcustico">Aplicar configuración</button><button type="button" id="restablecerAcustico">Restablecer perfil base</button></div>
