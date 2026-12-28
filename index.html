@@ -5,7 +5,7 @@
 <title>HERMES 62861 · Laboratorio de comunicaciones</title>
 <link rel="stylesheet" href="estilo.css">
 <script defer src="motor.js"></script><script defer src="motor-numerico.js"></script>
-<script defer src="docente.js"></script><script defer src="grafico.js"></script><script defer src="medio-acuatico.js"></script><script defer src="interfaz-acuatica.js"></script><script defer src="interfaz.js"></script>
+<script defer src="docente.js"></script><script defer src="grafico.js"></script><script defer src="medio-acuatico.js"></script><script defer src="fisica-acustica.js"></script><script defer src="interfaz-acuatica.js"></script><script defer src="interfaz.js"></script>
 </head>
 <body>
 <a class="saltar" href="#contenido">Saltar al laboratorio</a>
@@ -66,6 +66,7 @@
 <label>Profundidad RX zRX [m] <input id="acusticaZrx" type="number" step="any"></label>
 <label>Frecuencia central f [kHz] <input id="acusticaFrecuencia" type="number" step="any"></label>
 <p id="estadoAplicadaAcustica" class="ayuda" role="status" aria-live="polite"></p>
+<div id="resultadosFisicosAcusticos" aria-live="polite"><p id="velocidadSonidoResultado">Aplique una configuración válida para calcular c con Coppens.</p><p id="absorcionResultado">Aplique una configuración válida para calcular α.</p><p id="avisosModeloAcustico" class="ayuda"></p></div>
 <p id="limitesAcusticos" class="ayuda">P1: T 0–35 °C; S 0–45 ppt; 0 &lt; zTX,zRX &lt; H; 0.1–1000 kHz. Para S ≥ 5 ppt, pH 7.7–8.3. Ningún campo genera un canal ni BER.</p>
 <details><summary>Parámetros reservados para etapas futuras</summary><p>Densidad, propiedades del fondo, oleaje, movimiento/corriente, trayectorias, retardo, ruido, fading, Doppler y diversidad son configuración futura; no intervienen en cálculos P1.</p></details>
 <div class="acciones"><button type="button" id="aplicarAcustico">Aplicar configuración</button><button type="button" id="restablecerAcustico">Restablecer perfil base</button></div>

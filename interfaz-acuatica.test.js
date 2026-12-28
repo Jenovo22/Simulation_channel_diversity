@@ -18,7 +18,7 @@ function cargar() {
   for (const [id, value] of Object.entries({formato:'QPSK',fuente:'manual',canal:'ideal',tecnica:'SISO',eje:'Es/N0',csi:'perfecta',modo:'didactico',comparacion:'recursos',medio:'convencional'})) if (els[id]) els[id].value = value;
   const document = { getElementById:id=>els[id], createElement:()=>new Elemento(), addEventListener(){} };
   const context = vm.createContext({ document, console, setTimeout, clearTimeout, setInterval, clearInterval, Blob, URL, Option:function(t,v){this.text=t;this.value=v;}, window:{matchMedia:()=>({matches:true})} });
-  for (const name of ['motor.js','motor-numerico.js','docente.js','grafico.js','medio-acuatico.js','interfaz-acuatica.js','interfaz.js']) vm.runInContext(fs.readFileSync(name,'utf8'),context,{filename:name});
+  for (const name of ['motor.js','motor-numerico.js','docente.js','grafico.js','medio-acuatico.js','fisica-acustica.js','interfaz-acuatica.js','interfaz.js']) vm.runInContext(fs.readFileSync(name,'utf8'),context,{filename:name});
   return {els,app:vm.runInContext('Aplicacion',context),context,html};
 }
 
@@ -90,4 +90,39 @@ test('optical option is unavailable and P1 labels future configuration without c
   const {els, html} = cargar();
   assert.match(html, /value="optico"[^>]*disabled/);
   assert.match(html, /densidad.*configuración futura|parámetros.*no intervienen en cálculos P1/i);
+});
+
+
+test('aplicar configuración muestra cálculos acústicos P1 coherentes y conserva último aplicado ante borrador inválido', () => {
+  const {els, app, context} = cargar();
+  els.medio.value = 'acustico'; els.medio.dispatch('change');
+  els.perfilAcustico.value = 'mar-costero'; els.perfilAcustico.dispatch('change');
+  els.aplicarAcustico.click();
+  const velocidad = els.velocidadSonidoResultado.textContent;
+  const absorcion = els.absorcionResultado.textContent;
+  assert.match(velocidad, /Coppens/);
+  assert.match(velocidad, /m\/s/);
+  assert.match(velocidad, /z=.*m/);
+  const applied = app.medioAcuatico.acustico.aplicada.valores;
+  const expected = vm.runInContext(`FisicaAcustica.velocidadCoppens({T:${applied.T},S:${applied.S},z_m:${(applied.zTX+applied.zRX)/2}})`, context);
+  assert.ok(velocidad.includes(expected.c_mps.toFixed(5)));
+  assert.match(absorcion, /Ainslie–McColm/);
+  assert.match(absorcion, /dB\/km/);
+  assert.match(absorcion, /αB.*αMg.*αW/);
+  assert.match(els.avisosModeloAcustico.textContent, /no.*canal|canal.*no/i);
+  els.acusticaT.value = '36'; els.acusticaT.dispatch('input');
+  els.aplicarAcustico.click();
+  assert.equal(els.velocidadSonidoResultado.textContent, velocidad);
+  assert.equal(els.absorcionResultado.textContent, absorcion);
+  assert.match(els.estadoAplicadaAcustica.textContent, /borrador.*no aplicado/i);
+  assert.equal(app.medioAcuatico.acustico.aplicada.valores.T, 20);
+});
+
+test('la lectura UI de agua dulce identifica αW aproximada y no usa pH como absorción marina', () => {
+  const {els} = cargar();
+  els.medio.value = 'acustico'; els.medio.dispatch('change');
+  els.aplicarAcustico.click();
+  assert.match(els.absorcionResultado.textContent, /αW · aproximación viscosa de agua pura/);
+  assert.match(els.avisosModeloAcustico.textContent, /pH no interviene.*no es un modelo completo.*río/i);
+  assert.match(els.absorcionResultado.textContent, /αB=0\.00000, αMg=0\.00000/);
 });

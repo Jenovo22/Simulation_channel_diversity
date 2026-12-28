@@ -70,11 +70,20 @@ El simulador actual modela canales convencionales en banda base, pero no ofrece 
 - **Evidencia/commit:** `8dae097f5be7353cb03c2fbcb361cf801b0012db` — `feat(acoustics): add medium configuration and presets`; 428 adiciones + 16 eliminaciones = 444 líneas de autoría, unidad coherente sin recorte de pruebas. Total de las dos unidades: 649 líneas. RDD pertenece al padre.
 
 ### P1-03 — Modelos puros de velocidad y absorción
+- **Estado:** implementación y checks completados; pendiente commit. Continuación P1 autorizada, sin revisión/aprobación RDD atribuida a P1-01/P1-02 (`f9ae329`).
+- **Checklist:**
+  - [x] Registrar ecuaciones, fuentes, unidades, dominios y criterios numéricos preregistrados antes de los tests en `docs/modelos-acusticos-p1.md`.
+  - [x] Añadir tests puros/UI antes de implementar; observar RED por ausencia del módulo `fisica-acustica.js`.
+  - [x] Implementar Coppens y Ainslie–McColm/αW dulce; calcular resultados solo al aplicar configuración válida.
+  - [x] Ejecutar pruebas nuevas, regresiones individuales, suite, sintaxis y diffs; leer de vuelta y registrar límites/rollback.
+  - [ ] Crear commit convencional acotado a P1-03; el padre registra hash y sincroniza mirror tras cierre.
 - **Ruta/evidencia:** escritor delegado; fórmulas, límites, selección de modelos, tests y exposición UI requieren varios archivos y análisis numérico.
 - **Resultado:** funciones puras para Coppens y Ainslie–McColm. Coppens usa T [°C], S [ppt], z [m], calcula la profundidad representativa acordada y documenta que no es H. Dominio documentado: 0–35 °C, 0–45 ppt, 0–4000 m; entradas fuera de dominio se rechazan/no calculan, sin extrapolación oculta. Absorción marina usa αB+αMg+αW en dB/km con frecuencias/unidades declaradas. Para S<5 ppt se selecciona explícitamente la aproximación viscosa de agua pura αW con advertencia; no se presenta como modelo completo de río. La transición se hace visible. Sin aplicar absorción acústica al medio óptico.
-- **Prueba/aceptación:** fijar antes de probar casos numéricos de referencia derivados de las ecuaciones, dominios, fronteras, selección de rama y errores; justificar precisión/tolerancia según redondeo IEEE-754 y no ajustarlas tras observar fallos. Verificar finitud, unidades y comportamiento en límites. Resultado no es validación física externa.
-- **Rollback:** funciones y pruebas de modelos acústicos P1, sin modificar contratos numéricos convencionales.
-- **Forecast:** 300–450 líneas.
+- **Prueba/aceptación preregistrada:** antes de escribir/ejecutar tests, registrar en `docs/modelos-acusticos-p1.md` Coppens `T=20 °C,z=5 m,S=0 ppt → 1482.43553 m/s` y `S=35 ppt → 1521.53368 m/s` con `±0.01 m/s`; Ainslie–McColm `T=20 °C,S=35 ppt,z=5 m,pH=8,f=20 kHz → α=2.45898 dB/km` y `αW=0.09342 dB/km` con `±0.001 dB/km`. Son tolerancias documentales para redondeo/regresión, no precisión física. RED: `node fisica-acustica.test.js` observó `MODULE_NOT_FOUND ./fisica-acustica`; `node interfaz-acuatica.test.js` falló sus 5 pruebas preexistentes y la nueva integración al faltar el script cargado. GREEN: `fisica-acustica.test.js` 6/6; `interfaz-acuatica.test.js` 7/7; regresiones `medio-acuatico.test.js` 5/5, `motor.test.js` 7/7, `motor-numerico.test.js` 12/12, `interfaz.test.js` 14/14, `estilo.test.js` 4/4; `node --test` 55/55 (47 existentes + 8 P1-03). `node --check fisica-acustica.js`, `node --check interfaz-acuatica.js`, `node --check medio-acuatico.js` y `git diff --check` pasaron. Dominios, selección de rama y conversión kHz probados. El resultado no es validación física externa.
+- **Rollback:** revertir solo el commit P1-03: `fisica-acustica.js`, `fisica-acustica.test.js`, sección de resultados/script en `index.html`, integración de cálculo en `interfaz-acuatica.js`, sus tests, contrato `docs/modelos-acusticos-p1.md` y esta ficha; preservar P1-01/P1-02 y archivos personales.
+- **Forecast/real:** estimación inicial 300–450; diff staged observado: 229 adiciones + 8 eliminaciones = 237 líneas de autoría. La unidad queda dentro del estimado de trabajo con tests/documentación juntos; sin rebanar ni reducir artificialmente.
+- **Runtime harness:** pruebas en DOM simulado; navegador real/visual N/A, no verificado ni reemplazado por localhost/headless/CDP.
+- **Límite de unidad:** el contrato `f_kHz` se conserva como unidad canónica del estado/UI; las fórmulas reciben kHz directamente, mientras z en m se convierte una vez a `D` en km dentro del límite del modelo. La αW de agua pura se selecciona solo si `S < 5 ppt`, no usa pH ni suma términos marinos, y se etiqueta como aproximación de agua pura, no como río validado. Profundidad Coppens `z=(zTX+zRX)/2`, nunca H.
 
 ### P1-04 — Geometría TX/RX accesible y sincronizada
 - **Ruta/evidencia:** escritor delegado; interacción, CSS, modelo de estado y pruebas de accesibilidad/integración son archivos no triviales múltiples.
@@ -114,9 +123,10 @@ Cada unidad deberá cerrar con un commit convencional en esta rama con pruebas y
 
 - Base inicial: `a898e56`.
 - Estado inicial auditado previo: 37 pruebas individuales aprobadas según contexto suministrado; no repetidas al crear este documento.
-- Estado actual: P1-01 y P1-02 completadas; P1-03..P1-05 pendientes. El padre repitió `node interfaz-acuatica.test.js`: 5/5 aprobadas, sin fallos.
+- Estado actual: P1-01 y P1-02 completadas; P1-03 implementada y con pruebas aprobadas, pendiente commit; P1-04/P1-05 pendientes. La candidata previa a P1-03 no se representa como aprobada.
 - Checks de P1-01: `git diff --check` — pasó; comparación estructural original/base → documento — pasó (146 líneas originales retenidas en orden, secciones 1–8 y criterios P01–P10 presentes).
 - Mirrors Engram: el padre informa que el espejo `odd/aquatic-p1/tasks` fue escrito y leído; reconciliado con este archivo al iniciar P1-01. Sincronización de los cambios finales de esta ficha queda pendiente del padre.
 - Evaluación nativa P1-01: `gentle-ai.review-assessment/v1`, riesgo medium, 205 líneas, `review_due=false`, `under_budget`. Base pendiente para la siguiente unidad: `a898e5691e09b83009397138228ce6d54b697610`; no hay aprobación nativa atribuida. Archivos personales no rastreados excluidos explícitamente con inventario comprobado.
 - Histórico independiente: la entrega glass anterior quedó bajo presupuesto desde `644a0a5`; no se convierte aquí en revisión aprobada.
-- Próximo paso: evaluación nativa del slice P1-01/P1-02 desde `a898e56`, con archivos personales excluidos; resolver su continuación antes de P1-03. No hay aprobación nativa atribuida. El padre sincroniza la ficha completa con su espejo.
+- Continuación autorizada por el usuario: P1-03 sigue sobre la rama local; la candidata documental P1-01/P1-02 quedó en `f9ae329` sin revisión/aprobación nativa y el padre confirmó que no debe repetirse ahora su preflight ni inventarse una continuación. Esta autorización de alcance no es recibo RDD. El padre evaluará work units futuras según su procedimiento.
+- Próximo paso: P1-03, funciones puras Coppens/Ainslie–McColm con tests y lectura UI de resultados aplicados; no iniciar canal, geometría arrastrable ni gráficas P1-05.

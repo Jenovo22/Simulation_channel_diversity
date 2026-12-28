@@ -73,11 +73,20 @@ const InterfazAcuatica = (() => {
       ?`Configuración aplicada: ${aplicada.procedencia}. El borrador puede contener cambios todavía no aplicados.`
       :'No hay configuración acústica aplicada; los valores visibles son solo un borrador.';
   }
+  function renderResultadosFisicos(aplicada){
+    const v=aplicada.valores;
+    const z=(v.zTX+v.zRX)/2;
+    const c=FisicaAcustica.velocidadCoppens({T:v.T,S:v.S,z_m:z});
+    const a=FisicaAcustica.absorcionAcuatica({T:v.T,S:v.S,pH:v.pH,z_m:z,f_kHz:v.f_kHz});
+    $('velocidadSonidoResultado').textContent=`${c.modelo} · T=${v.T} °C, S=${v.S} ppt, z=(zTX+zRX)/2=${z} m → ${c.c_mps.toFixed(5)} m/s. H=${v.H} m es el límite geométrico, no la profundidad del modelo.`;
+    $('absorcionResultado').textContent=`${a.modelo} · f=${v.f_kHz} kHz, T=${v.T} °C, S=${v.S} ppt, z=${z} m → αB=${a.alpha_b_db_km.toFixed(5)}, αMg=${a.alpha_mg_db_km.toFixed(5)}, αW=${a.alpha_w_db_km.toFixed(5)}, αtotal=${a.alpha_total_db_km.toFixed(5)} dB/km (${a.unidad}).`;
+    $('avisosModeloAcustico').textContent=a.advertencia||'Componentes αB, αMg y αW; modelo marino escalar. El resultado no implementa trayecto, propagación, canal ni BER.';
+  }
   function aplicar(){
     actualizarDraftDesdeUI();
     const resultado=MedioAcuatico.aplicarAcuatico(estado);
     if(!resultado.ok){estado=resultado.estado;publicar();renderEstadoAplicada();$('avisoAcustico').textContent=`Configuración no aplicada. Revise: ${resultado.errores.join(', ')}.`;return false;}
-    estado=resultado.estado;publicar();renderEstadoAplicada();$('avisoAcustico').textContent='Configuración acústica P1 aplicada a la ficha. No se ejecutó canal ni se calcularon recepción o BER.';return true;
+    estado=resultado.estado;publicar();renderEstadoAplicada();renderResultadosFisicos(estado.acustico.aplicada);$('avisoAcustico').textContent='Configuración acústica P1 aplicada y modelos escalares calculados. No se ejecutó canal, recepción ni BER.';return true;
   }
   function restablecer(){estado=MedioAcuatico.restablecerPreset(estado);publicar();renderAcuatico();
     $('avisoAcustico').textContent='Borrador restablecido al perfil base. Aplique para confirmar; no se ejecuta canal.';}
